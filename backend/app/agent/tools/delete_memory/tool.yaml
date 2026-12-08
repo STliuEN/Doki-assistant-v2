@@ -1,0 +1,11 @@
+id: delete_memory
+label: 删除记忆事项
+description: 永久删除记忆事项。
+category: memory
+entrypoint: tool:get_tool
+default: true
+order: 67
+risk_level: high
+requires_confirmation: true
+timeout_seconds: 600
+max_output_chars: 10000

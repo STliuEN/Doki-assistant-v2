@@ -1,0 +1,54 @@
+servers:
+  - id: powershell_ls_test
+    label: PowerShell LS Test
+    description: Read-only MCP smoke test server that exposes a bounded project file listing tool.
+    enabled: false
+    transport: stdio
+    command: python
+    args:
+      - mcp_servers/powershell_ls_server.py
+    env: {}
+    allow_tools:
+      - list_project_files
+    deny_tools: []
+    default_risk_level: low
+    default_requires_confirmation: false
+    timeout_seconds: 10
+    max_output_chars: 10000
+  - id: public_info_lookup
+    label: Public Info Lookup
+    description: Read-only MCP server for Chinese university information and external ping checks.
+    enabled: false
+    transport: stdio
+    command: python
+    args:
+      - mcp_servers/public_info_server.py
+    env: {}
+    allow_tools:
+      - query_university_info
+      - ping_check
+    deny_tools: []
+    default_risk_level: medium
+    default_requires_confirmation: true
+    timeout_seconds: 20
+    max_output_chars: 10000
+  - id: local_model_gateway
+    label: Local Model Gateway
+    description: Pluggable local OpenAI-compatible model gateway control (status, wake, sleep, and local inference).
+    enabled: false
+    transport: stdio
+    command: python
+    args:
+      - mcp_servers/local_model_gateway_server.py
+    env:
+      LOCAL_MODEL_GATEWAY_URL: http://127.0.0.1:8088
+    allow_tools:
+      - local_model_status
+      - wake_local_model
+      - sleep_local_model
+      - ask_local_model
+    deny_tools: []
+    default_risk_level: medium
+    default_requires_confirmation: true
+    timeout_seconds: 120
+    max_output_chars: 20000

@@ -1,0 +1,143 @@
+import axios, { type AxiosAdapter } from 'axios'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import client, { authFetch, restoreSession } from './client'
+import { knowledgeApi } from './knowledge'
+import { translateApi } from './translate'
+import { useUserStore } from '../stores/useUserStore'
+
+const originalAdapter = client.defaults.adapter
+
+const unauthorized = (config: Parameters<AxiosAdapter>[0]) =>
+  Promise.reject({ config, response: { status: 401 } })
+
+describe('authentication response handling', () => {
+  beforeEach(() => {
+    window.history.replaceState({}, '', '/login')
+    localStorage.clear()
+    useUserStore.setState({
+      token: 'expired-access',
+      userInfo: null,
+      isLogin: true,
+      userBio: 'private bio',
+    })
+  })
+
+  afterEach(() => {
+    client.defaults.adapter = originalAdapter
+    vi.restoreAllMocks()
+  })
+
+  it('deduplicates concurrent refreshes and retries both requests', async () => {
+    const retriedAuthorizations: string[] = []
+    client.defaults.adapter = (async (config) => {
+      const authorization = String(config.headers?.Authorization || '')
+      if (authorization !== 'Bearer fresh-access') return unauthorized(config)
+      retriedAuthorizations.push(authorization)
+      return {
+        data: { ok: true },
+        status: 200,
+        statusText: 'OK',
+        headers: {},
+        config,
+      }
+    }) as AxiosAdapter
+    const refresh = vi.spyOn(axios, 'post').mockResolvedValue({
+      data: { data: { token: 'fresh-access' } },
+    })
+
+    const responses = await Promise.all([
+      client.get('/protected/one'),
+      client.get('/protected/two'),
+    ])
+
+    expect(responses.map((response) => response.status)).toEqual([200, 200])
+    expect(refresh).toHaveBeenCalledTimes(1)
+    expect(retriedAuthorizations).toEqual(['Bearer fresh-access', 'Bearer fresh-access'])
+    expect(useUserStore.getState().token).toBe('fresh-access')
+    expect(useUserStore.getState()).not.toHaveProperty('refreshToken')
+  })
+
+  it('clears the complete auth state when refresh fails', async () => {
+    client.defaults.adapter = (async (config) => unauthorized(config)) as AxiosAdapter
+    vi.spyOn(axios, 'post').mockRejectedValue(new Error('revocation store unavailable'))
+
+    await expect(client.get('/protected')).rejects.toBeDefined()
+
+    expect(useUserStore.getState()).toMatchObject({
+      token: '',
+      userInfo: null,
+      isLogin: false,
+      userBio: '',
+    })
+  })
+
+  it('restores a refreshed page from the cookie and authoritative profile once', async () => {
+    useUserStore.getState().logout()
+    const refresh = vi.spyOn(axios, 'post').mockResolvedValue({ data: { data: { token: 'restored' } } })
+    client.defaults.adapter = (async (config) => {
+      expect(config.headers.Authorization).toBe('Bearer restored')
+      return { data: { data: { id: 'owner', username: 'local' } }, status: 200, statusText: 'OK', headers: {}, config }
+    }) as AxiosAdapter
+    await Promise.all([restoreSession(), restoreSession()])
+    expect(refresh).toHaveBeenCalledTimes(1)
+    expect(useUserStore.getState()).toMatchObject({ isLogin: true, token: 'restored', userInfo: { id: 'owner' } })
+    expect(localStorage.length).toBe(0)
+  })
+
+  it('authFetch refreshes once on 401 and retries with the new bearer token', async () => {
+    const refresh = vi.spyOn(axios, 'post').mockResolvedValue({ data: { data: { token: 'fresh-stream-token' } } })
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
+      const headers = new Headers(init?.headers)
+      if (headers.get('Authorization') !== 'Bearer fresh-stream-token') {
+        return new Response('Unauthorized', { status: 401 })
+      }
+      return new Response('pdf-bytes', { status: 200 })
+    })
+
+    const blob = await knowledgeApi.downloadSource('guide.pdf')
+    expect(refresh).toHaveBeenCalledTimes(1)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(blob.size).toBe('pdf-bytes'.length)
+    expect(blob.type).toContain('text/plain')
+  })
+
+  it('authFetch does not retry or redirect when signal is aborted before/during refresh', async () => {
+    const controller = new AbortController()
+    const refresh = vi.spyOn(axios, 'post').mockImplementation(async () => {
+      controller.abort()
+      return { data: { data: { token: 'late-token' } } }
+    })
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('Unauthorized', { status: 401 }))
+
+    await expect(authFetch('/protected/stream', { method: 'POST', signal: controller.signal })).rejects.toThrow()
+    expect(refresh).toHaveBeenCalledTimes(1)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(useUserStore.getState().isLogin).toBe(true)
+  })
+
+  it('translateApi.streamDialogue parses incremental SSE chunks via authFetch', async () => {
+    const encoder = new TextEncoder()
+    const stream = new ReadableStream({
+      start(ctrl) {
+        ctrl.enqueue(encoder.encode('data: {"type":"response","content":"Hel"}\n'))
+        ctrl.enqueue(encoder.encode('data: {"type":"response","content":"lo"}\ndata: {"type":"done"}\n'))
+        ctrl.close()
+      },
+    })
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(stream, { status: 200 }))
+
+    const chunks: string[] = []
+    let doneCalled = false
+    await translateApi.streamDialogue(
+      { language_a: 'zh', language_b: 'en', text: '你好', fast_mode: true },
+      {
+        onChunk: (c) => chunks.push(c),
+        onDone: () => { doneCalled = true },
+      }
+    )
+
+    expect(chunks.join('')).toBe('Hello')
+    expect(doneCalled).toBe(true)
+  })
+})

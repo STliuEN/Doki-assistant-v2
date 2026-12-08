@@ -1,0 +1,1 @@
+将非复习类事项标记为完成（status=done）。参数 memory_id（必填）。仅适用于 todo/reminder/long_term/memo；review 类型请改用 mark_memory_reviewed_tool。

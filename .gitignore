@@ -1,0 +1,125 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+
+# node
+node_modules/
+dist/
+
+
+# Virtual Environment
+.venv/
+.uv-cache/
+backend/models/
+env/
+venv/
+ENV/
+env.bak/
+venv.bak/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+.trae
+.mimocode
+*~
+
+# Environment variables
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+backend/app/config/mcp.local.yaml
+backend/app/config/security.local.yaml
+/backend/ops/e3/e3.env
+/backend/ops/e3/e3.approval
+/backend/ops/e3/*.preflight.json
+
+# OS
+Thumbs.db
+.DS_Store
+
+# Logs
+logs
+*.log
+data/
+media/
+
+# Database
+*.db
+*.sqlite3
+# Migration sources are deployable schema history; ignore generated files only.
+**/migrations/__pycache__/
+**/migrations/*.pyc
+
+# Build artifacts
+.runtime/
+build/
+dist/
+*.egg-info/
+
+# Testing
+.coverage
+.coverage.*
+.cache
+.pytest_cache/
+.ruff_cache/
+test/
+benchmarks/results/*
+!benchmarks/results/.gitkeep
+front/dist-build-check/
+output/playwright/
+
+# Misc
+*.pem
+
+# LangChain specific
+langchain-*/
+
+# ChromaDB
+chromadb/
+
+# Jupyter notebooks
+.ipynb_checkpoints/
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.opencode/
+.omo/
+
+# Windows
+Thumbs.db
+Thumbs.db:encryptable
+ehthumbs.db
+ehthumbs_vista.db
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Linux
+*~
+
+# Temporary files
+*.tmp
+*.temp
+
+# Archify visual review artifacts
+*.visual-check.*.png
+*.visual-check.html
+*.visual-check.json
+
+# AI agent/Claude config
+.agents/
+.claude/
+skills-lock.json
+
+# CodeGraph index
+.codegraph/
+

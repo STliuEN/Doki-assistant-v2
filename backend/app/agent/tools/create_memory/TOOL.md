@@ -1,0 +1,1 @@
+在记忆中心创建一条事项。参数：title 标题（必填）；content 内容（可选）；type 取 memo/todo/reminder/long_term/review（默认 memo）；priority 取 low/medium/high（默认 medium）；due_at 为 ISO 日期时间字符串（可选）。涉及相对时间时先用 what_time_is_now 换算为具体日期。仅在用户有明确记录/提醒意图时使用，返回标题、类型和 ID。
