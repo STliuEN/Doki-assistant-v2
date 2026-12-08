@@ -44,7 +44,7 @@ npm --prefix front ci
 
 > 若使用本地按需唤醒网关，在 `backend/.env` 中配置 `DOKI_LOCAL_GATEWAY_CMD`（见 [`backend/.env.example`](../backend/.env.example)），`.\scripts\dev.ps1` 会自动检测端口并纳入统一生命周期管理。
 >
-> **注意**：当前 `backend/app/db/db_config.py` 在 `ENV=dev` 下默认校验 `E3_DATABASE_URL` / `E4_DATABASE_URL` 守卫；若尚未配置对应守卫环境变量，可先用 `.\scripts\dev.ps1 --no-backend` 验证 MySQL + 模型网关 + 前端，或先补齐数据库守卫配置后再拉起后端。
+> **首次初始化数据库**：若 `doki-mysql` 为空库，启动前先在 `backend/` 目录执行一次 `uv run --frozen alembic upgrade head`。
 
 ### 方式二：手动分终端启动（备用）
 

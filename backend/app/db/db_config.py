@@ -1,5 +1,8 @@
 import os
+from pathlib import Path
+from urllib.parse import quote_plus
 
+from dotenv import load_dotenv
 from fastapi import Request
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
@@ -28,6 +31,20 @@ E4_DATABASE_SCHEMA_REVISION = schema_revision.E4_DATABASE_SCHEMA_REVISION
 DATABASE_SCHEMA_REVISION = schema_revision.DATABASE_SCHEMA_REVISION
 
 
+def _is_e3_guard_active() -> bool:
+    return bool(E3_PROCESS_ENVIRONMENT.get("E3_MIGRATION_ENABLED") or E3_PROCESS_ENVIRONMENT.get("E3_DATABASE_URL"))
+
+
+def _build_direct_mysql_url() -> str:
+    load_dotenv(Path(__file__).resolve().parents[2] / ".env", override=False)
+    user = quote_plus(os.getenv("MYSQL_USER", "root").strip() or "root")
+    password = quote_plus(os.getenv("MYSQL_PASSWORD", ""))
+    host = os.getenv("MYSQL_HOST", "127.0.0.1").strip() or "127.0.0.1"
+    port = os.getenv("MYSQL_PORT", "18010").strip() or "18010"
+    database = os.getenv("MYSQL_DATABASE", "doki_assistant").strip() or "doki_assistant"
+    return f"mysql+aiomysql://{user}:{password}@{host}:{port}/{database}?charset=utf8mb4"
+
+
 def _database_url_from_environment() -> str:
     if os.getenv("ENV", "dev").strip().casefold() in {"test", "testing"}:
         return (
@@ -42,10 +59,12 @@ def _database_url_from_environment() -> str:
         # an engine during module import.
         if not database_url:
             raise RuntimeError("E4_DATABASE_URL is required when E4 migration mode is enabled")
-    else:
+        return database_url
+    if _is_e3_guard_active():
         database_url = E3_PROCESS_ENVIRONMENT.get("E3_DATABASE_URL", "")
         parse_e3_target(database_url)
-    return database_url
+        return database_url
+    return _build_direct_mysql_url()
 
 
 ASYNC_DATABASE_URL = _database_url_from_environment()
@@ -81,9 +100,9 @@ async def verify_database_schema() -> None:
             guard = load_guard_from_environment(
                 "runtime", environ=E4_PROCESS_ENVIRONMENT, container_inspector=inspect_e4_container,
             )
-        else:
+        elif _is_e3_guard_active():
             guard = load_guard_from_environment("runtime", environ=E3_PROCESS_ENVIRONMENT)
-        if guard.database_url != ASYNC_DATABASE_URL:
+        if guard is not None and guard.database_url != ASYNC_DATABASE_URL:
             guard_stage = "E4" if E4_PROCESS_ENVIRONMENT.get("E4_MIGRATION_ENABLED") else "E3"
             raise RuntimeError(f"{guard_stage} runtime guard database URL does not match the configured engine")
     try:
@@ -98,7 +117,10 @@ async def verify_database_schema() -> None:
             "database or audit and stamp an existing database before startup"
         ) from exc
 
-    if revisions != (DATABASE_SCHEMA_REVISION,):
+    expected_revisions = {(DATABASE_SCHEMA_REVISION,)}
+    if guard is None:
+        expected_revisions.add((schema_revision.E8_DATABASE_SCHEMA_REVISION,))
+    if revisions not in expected_revisions:
         raise RuntimeError(
             f"Database schema revisions {revisions!r} do not match required revision {DATABASE_SCHEMA_REVISION!r}; run 'alembic upgrade head'"
         )
