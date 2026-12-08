@@ -1,18 +1,29 @@
 import asyncio
 import os
 from logging.config import fileConfig
+from pathlib import Path
+from urllib.parse import quote_plus
 
+from dotenv import load_dotenv
 from sqlalchemy import pool
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
 from alembic import context
 
+_GUARD_MODE = bool(
+    os.environ.get("E4_MIGRATION_ENABLED")
+    or os.environ.get("E3_MIGRATION_ENABLED")
+    or os.environ.get("E2_MIGRATION_ENABLED")
+)
 if os.environ.get("E4_MIGRATION_ENABLED"):
     from app.db.e4_guard import inspect_e4_container, load_guard_from_environment, verify_database_fingerprint
 elif os.environ.get("E3_MIGRATION_ENABLED"):
     from app.db.e3_guard import load_guard_from_environment, verify_database_fingerprint
-else:
+elif os.environ.get("E2_MIGRATION_ENABLED"):
     from app.db.e2_guard import load_guard_from_environment, verify_database_fingerprint
+else:
+    load_guard_from_environment = None
+    verify_database_fingerprint = None
 from app.models import (
     chat_history,
     e4_migration,
@@ -49,12 +60,27 @@ _MODELS = (
     e6_e7_domain,
 )
 
+def _direct_mysql_url() -> str:
+    load_dotenv(Path(__file__).resolve().parents[1] / ".env", override=False)
+    user = quote_plus(os.getenv("MYSQL_USER", "root").strip() or "root")
+    password = quote_plus(os.getenv("MYSQL_PASSWORD", ""))
+    host = os.getenv("MYSQL_HOST", "127.0.0.1").strip() or "127.0.0.1"
+    port = os.getenv("MYSQL_PORT", "18010").strip() or "18010"
+    database = os.getenv("MYSQL_DATABASE", "doki_assistant").strip() or "doki_assistant"
+    return f"mysql+aiomysql://{user}:{password}@{host}:{port}/{database}?charset=utf8mb4"
+
+
 config = context.config
+guard = None
 if os.environ.get("E4_MIGRATION_ENABLED"):
     guard = load_guard_from_environment("migrate", container_inspector=inspect_e4_container)
-else:
+    database_url = guard.database_url
+elif _GUARD_MODE:
     guard = load_guard_from_environment("migrate")
-config.set_main_option("sqlalchemy.url", guard.database_url.replace("%", "%%"))
+    database_url = guard.database_url
+else:
+    database_url = _direct_mysql_url()
+config.set_main_option("sqlalchemy.url", database_url.replace("%", "%%"))
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
@@ -63,7 +89,7 @@ target_metadata = Base.metadata
 
 def run_migrations_offline() -> None:
     context.configure(
-        url=guard.database_url,
+        url=database_url,
         target_metadata=target_metadata,
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
@@ -74,7 +100,8 @@ def run_migrations_offline() -> None:
 
 
 def do_run_migrations(connection) -> None:
-    verify_database_fingerprint(connection, guard)
+    if guard is not None and verify_database_fingerprint is not None:
+        verify_database_fingerprint(connection, guard)
     context.configure(connection=connection, target_metadata=target_metadata, compare_type=True)
     with context.begin_transaction():
         context.run_migrations()
