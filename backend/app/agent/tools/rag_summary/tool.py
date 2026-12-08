@@ -7,6 +7,7 @@ from app.agent.tool_context import (
     get_rag_retrieval_settings_from_context,
     get_thinking_callback_from_context,
 )
+from app.rag.mcp_bridge import doki_rag_mcp_enabled, search_via_doki_rag_mcp
 from app.rag.rag_service import RagService
 
 E5_RAG_ENABLED = os.getenv("E5_RAG_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}
@@ -17,6 +18,29 @@ E8_ENABLED = os.getenv("E8_ENABLED", "false").strip().lower() in {"1", "true", "
 async def rag_summary_tool(query: str, user_id: str = None) -> str:
     """RAG 摘要工具"""
     authenticated_user_id = get_current_user_id_from_context()
+    if doki_rag_mcp_enabled():
+        if not authenticated_user_id:
+            return "错误: 缺少有效的认证上下文，请重新登录"
+        if user_id and user_id != authenticated_user_id:
+            return "错误: user_id 与当前认证用户不匹配"
+        try:
+            result = await search_via_doki_rag_mcp(authenticated_user_id, query)
+        except Exception:
+            return "检索服务暂不可用，请稍后重试。"
+        if result.get("status") == "degraded":
+            return f"检索服务暂不可用（{result.get('degraded_reason') or '检索服务暂不可用'}）。"
+        documents = result.get("documents") or result.get("hits") or []
+        formatted = []
+        for index, item in enumerate(documents, 1):
+            if isinstance(item, str):
+                text = item
+            elif isinstance(item, dict):
+                text = item.get("text") or item.get("content") or item.get("document") or ""
+            else:
+                text = ""
+            if text:
+                formatted.append(f"{index}. {text}")
+        return "\n\n".join(formatted) if formatted else "抱歉，我没有找到相关的信息。"
     if user_id and authenticated_user_id and user_id != authenticated_user_id:
         return "错误: user_id 与当前认证用户不匹配"
     effective_user_id = authenticated_user_id if E5_RAG_ENABLED else authenticated_user_id or user_id
