@@ -11,6 +11,7 @@
 ## 系统架构
 
 - [系统架构总览](architecture.md)：当前 C/S 分层、OpenAPI 契约同步、MySQL 唯一业务权威、Chroma 可重建投影与核心请求流。
+- [独立检索面 `doki-rag-mcp` 集成指南](rag-mcp-integration.md)：Doki 控制面与独立只读 RAG MCP 检索面的职责边界、存储契约 v1 与接入方式。
 
 ## 协作与规范
 

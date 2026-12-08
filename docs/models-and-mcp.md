@@ -97,3 +97,7 @@ servers:
 | `/admin/sleep` | `POST` | 立即休眠并释放本地模型资源 |
 | `/v1/chat/completions` | `POST` | OpenAI 兼容对话/视觉推理 |
 | `/v1/embeddings` | `POST` | OpenAI 兼容向量嵌入（可由网关独立调度纯 CPU 嵌入进程并空闲自动卸载） |
+
+## 5. 独立只读 RAG MCP 服务（`doki-rag-mcp`）
+
+如需将 Doki 知识库与笔记检索作为完全解耦的只读 MCP 服务暴露给 Doki Agent 及外部 Harness（Codex、Claude Code、DeepSeek Harness、Antigravity 等），详见 [独立检索面 `doki-rag-mcp` 集成指南](rag-mcp-integration.md) 与存储契约 [`contracts/rag_projection_storage_v1.json`](../contracts/rag_projection_storage_v1.json)。
