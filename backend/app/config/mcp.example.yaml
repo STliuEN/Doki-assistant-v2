@@ -52,3 +52,32 @@ servers:
     default_requires_confirmation: true
     timeout_seconds: 120
     max_output_chars: 20000
+  - id: doki_rag_mcp
+    label: Doki RAG MCP
+    description: Independent read-only hybrid search over Doki knowledge and notes.
+    enabled: false
+    transport: stdio
+    command: uv
+    args: ["run", "--project", "<path-to-doki-rag-mcp>", "--frozen", "doki-rag-mcp"]
+    env:
+      DOKI_CHROMA_PERSIST_DIRECTORY: "<path-to-chroma-dir>"
+      MYSQL_HOST: "<mysql-host>"
+      MYSQL_PORT: "<mysql-port>"
+      MYSQL_USER: "<mysql-user>"
+      MYSQL_PASSWORD: "<mysql-password>"
+      MYSQL_DATABASE: "<mysql-database>"
+      EMBED_MODEL_TYPE: "<OPENAI_COMPATIBLE|OLLAMA|ALIYUN>"
+      OPENAI_COMPATIBLE_EMBED_MODEL_NAME: "<embedding-model>"
+      OPENAI_COMPATIBLE_EMBED_BASE_URL: "<embedding-base-url>"
+      OPENAI_COMPATIBLE_EMBED_API_KEY: "<embedding-api-key>"
+    allow_tools:
+      - rag_search
+      - rag_list_sources
+      - rag_get_source_chunks
+      - rag_search_and_summarize
+      - rag_status
+    deny_tools: []
+    default_risk_level: low
+    default_requires_confirmation: false
+    timeout_seconds: 120
+    max_output_chars: 30000

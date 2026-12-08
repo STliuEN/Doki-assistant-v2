@@ -82,4 +82,4 @@ sequenceDiagram
 
 - **恢复原则**：业务事实以 MySQL 备份恢复为准，完成 Alembic schema 与业务对账后，由 SQL generation 重建 Chroma 投影，Redis 按需重建缓存/限流状态。
 - **本机环境隔离**：数据库操作仅针对 Doki 专用 MySQL 实例；严禁修改主机 MySQL 全局只读设置，严禁重启或修改本机 `new-api` 服务。
-- **详细配置与接入**：本地启动见 [本地开发指南](development.md)，模型与本地网关接入见 [模型接入与 MCP 指南](models-and-mcp.md)。
+- **详细配置与接入**：本地启动见 [本地开发指南](development.md)，模型与本地网关接入见 [模型接入与 MCP 指南](models-and-mcp.md)，与独立只读检索面 `doki-rag-mcp` 的解耦契约见 [独立检索面集成指南](rag-mcp-integration.md)。
