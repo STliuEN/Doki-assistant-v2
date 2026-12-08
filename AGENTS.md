@@ -70,7 +70,7 @@
 
 1. **单权威数据边界**：FastAPI + MySQL 为唯一业务权威，Chroma 为派生的可重建检索投影，Redis 为可选缓存/限流层；任何改动不得破坏这一数据流向。
 2. **本机环境隔离**：数据库操作仅针对已核对的 Doki 专用 MySQL 实例；**严禁修改 MySQL 全局只读设置，严禁重启或修改本机 `new-api` 服务**。
-3. **启动入口约定**：当前工作区采用直连启动方式（`docker start doki-mysql` + 按需启动模型网关 + `uv run --frozen uvicorn main:app --host 127.0.0.1 --port 18000` + `npm --prefix front run dev`，详见 [`docs/development.md`](docs/development.md)）；[`backend/ops/e6_e7/start_development.py`](backend/ops/e6_e7/start_development.py) 为早期阶段脚本，不作为当前主线推荐入口。
+3. **启动入口约定**：当前工作区推荐使用单终端统一启动器 [`scripts/dev.ps1`](scripts/dev.ps1)（或手动直连启动：`docker start doki-mysql` + 按需启动模型网关 + `uv run --frozen uvicorn main:app --host 127.0.0.1 --port 18000` + `npm --prefix front run dev`，详见 [`docs/development.md`](docs/development.md)）；[`backend/ops/e6_e7/start_development.py`](backend/ops/e6_e7/start_development.py) 为早期阶段脚本，不作为当前主线推荐入口。
 4. **敏感信息与运行产物零提交**：严禁将 `.env`、数据库凭据、JWT/加密密钥、模型 API Key、`.runtime/`、本地日志、数据库文件或大型数据集提交进 Git。
 
 ## 6. 每次改动的标准流程（SOP）

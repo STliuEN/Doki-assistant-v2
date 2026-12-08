@@ -27,7 +27,28 @@ npm --prefix front ci
 
 ## 3. 启动本地开发环境
 
-前后端直接读取 `backend/.env` 与仓库配置启动，无需额外封装脚本覆盖环境变量。
+### 方式一：单终端一键启动（推荐）
+
+使用统一启动器 [`scripts/dev.ps1`](../scripts/dev.ps1)（底层 [`scripts/dev.py`](../scripts/dev.py)）在一个终端内顺序拉起 **Docker MySQL**、**可选本地模型网关**、**FastAPI 后端**与 **Vite 前端**，按一次 `Ctrl+C` 即可优雅清理整个进程树：
+
+```powershell
+# 默认拉起全部服务（按 backend/.env 配置，绝不覆盖模型设置）
+.\scripts\dev.ps1
+
+# 常用组合开关
+.\scripts\dev.ps1 --reload --open          # 后端热重载 + 就绪后自动打开浏览器
+.\scripts\dev.ps1 --runner                 # 同时开启后台 SQL 任务消费者
+.\scripts\dev.ps1 --no-gateway             # 跳过本地模型网关
+.\scripts\dev.ps1 --no-front               # 仅启动后端
+```
+
+> 若使用本地按需唤醒网关，在 `backend/.env` 中配置 `DOKI_LOCAL_GATEWAY_CMD`（见 [`backend/.env.example`](../backend/.env.example)），`.\scripts\dev.ps1` 会自动检测端口并纳入统一生命周期管理。
+>
+> **注意**：当前 `backend/app/db/db_config.py` 在 `ENV=dev` 下默认校验 `E3_DATABASE_URL` / `E4_DATABASE_URL` 守卫；若尚未配置对应守卫环境变量，可先用 `.\scripts\dev.ps1 --no-backend` 验证 MySQL + 模型网关 + 前端，或先补齐数据库守卫配置后再拉起后端。
+
+### 方式二：手动分终端启动（备用）
+
+如需独立调试单个进程，仍可手动分终端启动：
 
 ### 第一步：启动基础依赖
 
