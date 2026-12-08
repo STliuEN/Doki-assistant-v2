@@ -66,10 +66,10 @@ servers:
       MYSQL_USER: "<mysql-user>"
       MYSQL_PASSWORD: "<mysql-password>"
       MYSQL_DATABASE: "<mysql-database>"
-      EMBED_PROVIDER: "<embedding-provider>"
-      EMBED_MODEL: "<embedding-model>"
-      EMBED_BASE_URL: "<embedding-base-url>"
-      EMBED_API_KEY: "<embedding-api-key>"
+      EMBED_MODEL_TYPE: "<OPENAI_COMPATIBLE|OLLAMA|ALIYUN>"
+      OPENAI_COMPATIBLE_EMBED_MODEL_NAME: "<embedding-model>"
+      OPENAI_COMPATIBLE_EMBED_BASE_URL: "<embedding-base-url>"
+      OPENAI_COMPATIBLE_EMBED_API_KEY: "<embedding-api-key>"
     allow_tools:
       - rag_search
       - rag_list_sources
