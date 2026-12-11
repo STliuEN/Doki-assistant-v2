@@ -74,8 +74,26 @@ servers:
 
 ---
 
-## 4. 本仓库后续开发任务（Issue `#4`）
+## 4. Doki Agent 内置检索开关
 
-1. 在 `backend/tests/` 新增存储契约测试，校验 ORM 模型（`rag_user_states` / `rag_generation_heads` / `rag_generations` / `rag_artifacts`）与 `ChromaProjectionAdapter` 输出严格满足 [`contracts/rag_projection_storage_v1.json`](../contracts/rag_projection_storage_v1.json)。
-2. 在 [`backend/app/config/mcp.example.yaml`](../backend/app/config/mcp.example.yaml) 中补充 `doki_rag_mcp` 示例项（默认 `enabled: false`）。
-3. 在 Doki Agent 工具装配层增加可选开关，支持优先通过 `doki-rag-mcp` 执行检索，逐步收敛内部直连检索耦合。
+第 3 节把 `doki-rag-mcp` 作为普通 MCP 工具挂给 Agent，owner 固定写在配置里。另一种方式是打开内置开关：Agent 自带的知识库检索工具 `rag_summary_tools` 改走 `doki-rag-mcp`，owner 按每次请求从认证上下文注入，适合多用户部署。实现见 [`backend/app/rag/mcp_bridge.py`](../backend/app/rag/mcp_bridge.py)。
+
+### 环境变量（`backend/.env`）
+
+| 变量 | 说明 |
+| --- | --- |
+| `DOKI_RAG_MCP_ENABLED` | 默认 `false`；取值 `1` / `true` / `yes` / `on` 时开启 |
+| `DOKI_RAG_MCP_PROJECT_DIR` | 开启后必填，`doki-rag-mcp` 本地仓库路径 |
+| `DOKI_CHROMA_PERSIST_DIRECTORY` | 可选，Chroma 持久化目录；未设置时沿用 `E5_CHROMA_PERSIST_DIRECTORY` |
+
+### 调用行为
+
+- 每次检索都新起一个 `stdio` 子进程 `uv run --project <DOKI_RAG_MCP_PROJECT_DIR> --frozen doki-rag-mcp`，调用 `rag_search`（`top_k=6`，包含笔记，开启 BM25）。
+- 子进程只拿到这些环境变量：MCP SDK 默认继承的系统变量（如 `PATH`）、Doki 进程中 `MYSQL_*` 和 `EMBED_*` 前缀的变量、`DOKI_CHROMA_PERSIST_DIRECTORY`、`DOKI_RAG_OWNER_ID`。`OPENAI_COMPATIBLE_EMBED_*` 和 `OLLAMA_BASE_URL` 目前不会转发，子进程使用 `doki-rag-mcp` 自己的默认值。
+- `DOKI_RAG_OWNER_ID` 取自当前认证用户，必须是规范的小写 UUID。缺少认证上下文，或模型传入的 `user_id` 与认证用户不一致时，工具直接返回错误，不发起检索。
+- `doki-rag-mcp` 返回 `status='degraded'` 时，工具把 `degraded_reason` 返回给 Agent；子进程启动失败或调用出错时返回“检索服务暂不可用”。两种情况都不会回退到内部检索。
+
+### 对应测试
+
+- [`backend/tests/test_rag_mcp_bridge.py`](../backend/tests/test_rag_mcp_bridge.py)：owner 注入与校验、降级提示。
+- [`backend/tests/test_rag_projection_storage_contract.py`](../backend/tests/test_rag_projection_storage_contract.py)：ORM 表结构、Chroma 集合与切片 metadata 符合存储契约 v1；[`mcp.example.yaml`](../backend/app/config/mcp.example.yaml) 中的 `doki_rag_mcp` 示例默认关闭、只开放只读工具、路径用占位符。
