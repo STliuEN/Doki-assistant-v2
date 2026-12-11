@@ -14,7 +14,9 @@ def doki_rag_mcp_enabled() -> bool:
 
 
 def _child_environment(owner_id: str) -> dict[str, str]:
-    environment = {key: value for key, value in os.environ.items() if key.startswith(("MYSQL_", "EMBED_"))}
+    # doki-rag-mcp reads the query embedding identity from the generation records in MySQL,
+    # so only database, Chroma, and owner settings are passed to it.
+    environment = {key: value for key, value in os.environ.items() if key.startswith("MYSQL_")}
     chroma_path = os.getenv("DOKI_CHROMA_PERSIST_DIRECTORY") or os.getenv("E5_CHROMA_PERSIST_DIRECTORY")
     if chroma_path:
         environment["DOKI_CHROMA_PERSIST_DIRECTORY"] = chroma_path

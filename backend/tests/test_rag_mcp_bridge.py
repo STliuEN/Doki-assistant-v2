@@ -56,7 +56,8 @@ def test_summary_returns_clear_degraded_message(monkeypatch):
 
 def test_bridge_injects_trusted_owner_in_environment_only(monkeypatch):
     monkeypatch.setenv("MYSQL_HOST", "mysql.internal")
-    monkeypatch.setenv("EMBED_MODEL", "embedding-model")
+    monkeypatch.setenv("EMBED_MODEL_TYPE", "OPENAI_COMPATIBLE")
+    monkeypatch.setenv("OPENAI_COMPATIBLE_EMBED_MODEL_NAME", "other-model")
     calls = {}
 
     async def invoker(**kwargs):
@@ -66,6 +67,7 @@ def test_bridge_injects_trusted_owner_in_environment_only(monkeypatch):
     asyncio.run(mcp_bridge.search_via_doki_rag_mcp(OWNER, "query", invoker=invoker))
     assert calls["environment"]["DOKI_RAG_OWNER_ID"] == OWNER
     assert calls["environment"]["MYSQL_HOST"] == "mysql.internal"
+    assert not [key for key in calls["environment"] if "EMBED" in key]
     assert "user_id" not in calls["arguments"]
     assert "owner_id" not in calls["arguments"]
     assert calls["tool_name"] == "rag_search"
