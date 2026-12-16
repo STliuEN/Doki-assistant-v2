@@ -93,9 +93,9 @@ def main():
         "restored": inspect("restored_fixture", "127.0.0.1", replica["port"], replica["username"], replica["password"]),
     }
     report["passed"] = all(
-        item["revision"] == "20260915_0011_e8_pending_actions"
+        item["revision"] == "20261216_0012_workbench"
         and item["global_flags"] == [0, 0]
-        and item["foreign_keys"] == 58
+        and item["foreign_keys"] == 59
         and item["orphan_skill_versions"] == 0
         and item["orphan_chat_messages"] == 0
         and all(x["digest_match"] and x["size_match"] for x in item["package_checks"])
