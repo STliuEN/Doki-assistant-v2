@@ -136,6 +136,28 @@ describe('translation workflow', () => {
     await waitFor(() => expect(download.disabled).toBe(false))
     expect((screen.getByText('复制') as HTMLButtonElement).disabled).toBe(false)
     expect(screen.getByText('Hello')).toBeTruthy()
+    const createURL = vi.fn<(blob: Blob) => string>().mockReturnValue('blob:translation')
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    vi.useFakeTimers()
+    try {
+      vi.stubGlobal('URL', Object.assign(class extends URL {}, { createObjectURL: createURL, revokeObjectURL: vi.fn() }))
+      fireEvent.click(download)
+      expect(click.mock.instances[0]).toMatchObject({ download: 'translation.txt', href: 'blob:translation' })
+      vi.advanceTimersByTime(1000)
+      expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:translation')
+    } finally {
+      vi.useRealTimers()
+      vi.unstubAllGlobals()
+    }
+    const blob = createURL.mock.calls[0][0]
+    expect(blob.type).toBe('text/plain;charset=utf-8')
+    const text = await new Promise((resolve, reject) => {
+      const reader = new FileReader()
+      reader.onload = () => resolve(reader.result)
+      reader.onerror = () => reject(reader.error)
+      reader.readAsText(blob)
+    })
+    expect(text).toBe('Hello')
     expect(api.create).not.toHaveBeenCalled()
   })
 
