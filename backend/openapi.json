@@ -824,6 +824,50 @@
         "title": "ApiResponse[SkillVersionsResponse]",
         "type": "object"
       },
+      "ApiResponse_WorkbenchResponse_": {
+        "properties": {
+          "code": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "default": 200,
+            "title": "Code"
+          },
+          "correlation_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Correlation Id"
+          },
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WorkbenchResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "message": {
+            "default": "success",
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "title": "ApiResponse[WorkbenchResponse]",
+        "type": "object"
+      },
       "ApiResponse_dict_str__str__": {
         "properties": {
           "code": {
@@ -1327,10 +1371,12 @@
         "type": "object"
       },
       "DialogueTranslateRequest": {
+        "additionalProperties": false,
         "properties": {
           "custom_instruction": {
             "anyOf": [
               {
+                "maxLength": 2000,
                 "type": "string"
               },
               {
@@ -1339,16 +1385,24 @@
             ],
             "title": "Custom Instruction"
           },
+          "event": {
+            "const": "translation.requested",
+            "default": "translation.requested",
+            "title": "Event",
+            "type": "string"
+          },
           "fast_mode": {
             "default": true,
             "title": "Fast Mode",
             "type": "boolean"
           },
           "language_a": {
+            "maxLength": 64,
             "title": "Language A",
             "type": "string"
           },
           "language_b": {
+            "maxLength": 64,
             "title": "Language B",
             "type": "string"
           },
@@ -1364,6 +1418,7 @@
             "title": "Model Config Id"
           },
           "text": {
+            "maxLength": 100000,
             "title": "Text",
             "type": "string"
           }
@@ -2573,6 +2628,98 @@
           }
         },
         "title": "ModelConfigUpdate",
+        "type": "object"
+      },
+      "ModuleDefinition": {
+        "properties": {
+          "dependencies": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Dependencies",
+            "type": "array"
+          },
+          "events": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Events",
+            "type": "array"
+          },
+          "execution": {
+            "default": "request",
+            "enum": [
+              "request",
+              "stream",
+              "worker"
+            ],
+            "title": "Execution",
+            "type": "string"
+          },
+          "id": {
+            "enum": [
+              "chat",
+              "translate",
+              "sessions",
+              "skills",
+              "tools",
+              "memory",
+              "notes",
+              "knowledge"
+            ],
+            "title": "Id",
+            "type": "string"
+          },
+          "jobs": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Jobs",
+            "type": "array"
+          },
+          "route": {
+            "title": "Route",
+            "type": "string"
+          },
+          "scope": {
+            "default": "user",
+            "enum": [
+              "user",
+              "admin-managed"
+            ],
+            "title": "Scope",
+            "type": "string"
+          },
+          "steps": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "tools": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Tools",
+            "type": "array"
+          },
+          "version": {
+            "default": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "route"
+        ],
+        "title": "ModuleDefinition",
         "type": "object"
       },
       "NoteCreate": {
@@ -4967,6 +5114,158 @@
           "type"
         ],
         "title": "ValidationError",
+        "type": "object"
+      },
+      "WorkbenchConfig": {
+        "additionalProperties": false,
+        "properties": {
+          "confirmation": {
+            "default": "confirm",
+            "enum": [
+              "confirm",
+              "block"
+            ],
+            "title": "Confirmation",
+            "type": "string"
+          },
+          "default_model_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Model Id"
+          },
+          "disabled": {
+            "items": {
+              "enum": [
+                "chat",
+                "translate",
+                "sessions",
+                "skills",
+                "tools",
+                "memory",
+                "notes",
+                "knowledge"
+              ],
+              "type": "string"
+            },
+            "title": "Disabled",
+            "type": "array"
+          },
+          "doki_rag_mcp": {
+            "default": false,
+            "title": "Doki Rag Mcp",
+            "type": "boolean"
+          },
+          "hidden": {
+            "items": {
+              "enum": [
+                "chat",
+                "translate",
+                "sessions",
+                "skills",
+                "tools",
+                "memory",
+                "notes",
+                "knowledge"
+              ],
+              "type": "string"
+            },
+            "title": "Hidden",
+            "type": "array"
+          },
+          "home": {
+            "default": "chat",
+            "enum": [
+              "chat",
+              "translate",
+              "sessions",
+              "skills",
+              "tools",
+              "memory",
+              "notes",
+              "knowledge"
+            ],
+            "title": "Home",
+            "type": "string"
+          },
+          "mcp_tools": {
+            "default": true,
+            "title": "Mcp Tools",
+            "type": "boolean"
+          },
+          "note_tools": {
+            "default": true,
+            "title": "Note Tools",
+            "type": "boolean"
+          },
+          "order": {
+            "items": {
+              "enum": [
+                "chat",
+                "translate",
+                "sessions",
+                "skills",
+                "tools",
+                "memory",
+                "notes",
+                "knowledge"
+              ],
+              "type": "string"
+            },
+            "title": "Order",
+            "type": "array"
+          },
+          "retrieval_tool": {
+            "default": true,
+            "title": "Retrieval Tool",
+            "type": "boolean"
+          },
+          "translation_glossary": {
+            "default": "",
+            "maxLength": 4000,
+            "title": "Translation Glossary",
+            "type": "string"
+          },
+          "workspace_prompt": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Workspace Prompt",
+            "type": "string"
+          }
+        },
+        "title": "WorkbenchConfig",
+        "type": "object"
+      },
+      "WorkbenchResponse": {
+        "properties": {
+          "config": {
+            "$ref": "#/components/schemas/WorkbenchConfig"
+          },
+          "local_connector_available": {
+            "title": "Local Connector Available",
+            "type": "boolean"
+          },
+          "modules": {
+            "items": {
+              "$ref": "#/components/schemas/ModuleDefinition"
+            },
+            "title": "Modules",
+            "type": "array"
+          }
+        },
+        "required": [
+          "config",
+          "modules",
+          "local_connector_available"
+        ],
+        "title": "WorkbenchResponse",
         "type": "object"
       }
     },
@@ -11713,6 +12012,76 @@
         "summary": "Update User",
         "tags": [
           "user"
+        ]
+      }
+    },
+    "/api/workbench": {
+      "get": {
+        "operationId": "get_workbench_api_workbench_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_WorkbenchResponse_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Workbench",
+        "tags": [
+          "workbench"
+        ]
+      },
+      "put": {
+        "operationId": "put_workbench_api_workbench_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkbenchConfig"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_WorkbenchResponse_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Put Workbench",
+        "tags": [
+          "workbench"
         ]
       }
     },
