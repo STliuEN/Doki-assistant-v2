@@ -228,16 +228,17 @@ class ReorderService:
         config = get_reranker_config_service().get_config()
         self.LOCAL_MODEL_PATH = _resolve_model_path(config.model_path)
         self.MODELSCOPE_MODEL_NAME = config.model_name
-        self.device = _select_device()
         self.max_length = config.max_length or _get_int_env("RERANKER_MAX_LENGTH", 8192)
         self.batch_size = config.batch_size or _get_int_env("RERANKER_BATCH_SIZE", 1)
-        self.torch_dtype = _resolve_torch_dtype(config.torch_dtype or os.getenv("RERANKER_TORCH_DTYPE", "auto"))
+        self.dtype_name = config.torch_dtype or os.getenv("RERANKER_TORCH_DTYPE", "auto")
         self.trust_remote_code = bool(config.trust_remote_code)
         self._model = None
 
     def _load_model(self):
         from sentence_transformers import CrossEncoder
 
+        self.device = _select_device()
+        self.torch_dtype = _resolve_torch_dtype(self.dtype_name)
         actual_model_path = check_and_download_reranker_model()
         model_kwargs = {}
         if self.torch_dtype is not None:

@@ -4,30 +4,30 @@ accelerate==1.14.0 ; sys_platform == 'win32'
     # via
     #   backend
     #   unstructured-inference
-aiofiles==25.1.0 ; sys_platform == 'win32'
+aiofiles==25.1.0 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via
     #   backend
     #   unstructured-client
-aiohappyeyeballs==2.6.2 ; sys_platform == 'win32'
+aiohappyeyeballs==2.6.2 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via aiohttp
-aiohttp==3.14.1 ; sys_platform == 'win32'
+aiohttp==3.14.1 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via
     #   dashscope
     #   kubernetes
     #   langchain-community
-aiomysql==0.3.2 ; sys_platform == 'win32'
+aiomysql==0.3.2 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via backend
-aiosignal==1.4.0 ; sys_platform == 'win32'
+aiosignal==1.4.0 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via aiohttp
-alembic==1.19.1 ; sys_platform == 'win32'
+alembic==1.19.1 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via backend
-annotated-doc==0.0.4 ; sys_platform == 'win32'
+annotated-doc==0.0.4 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via
     #   fastapi
     #   typer
-annotated-types==0.7.0 ; sys_platform == 'win32'
+annotated-types==0.7.0 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via pydantic
-anyio==4.14.0 ; sys_platform == 'win32'
+anyio==4.14.0 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via
     #   httpx
     #   mcp
@@ -35,11 +35,11 @@ anyio==4.14.0 ; sys_platform == 'win32'
     #   sse-starlette
     #   starlette
     #   watchfiles
-argon2-cffi==25.1.0 ; sys_platform == 'win32'
+argon2-cffi==25.1.0 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via backend
-argon2-cffi-bindings==26.1.0 ; sys_platform == 'win32'
+argon2-cffi-bindings==26.1.0 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via argon2-cffi
-attrs==26.1.0 ; sys_platform == 'win32'
+attrs==26.1.0 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via
     #   aiohttp
     #   jsonschema
@@ -57,18 +57,18 @@ catalogue==2.0.10 ; sys_platform == 'win32'
     #   spacy
     #   srsly
     #   thinc
-certifi==2026.5.20 ; sys_platform == 'win32'
+certifi==2026.5.20 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via
     #   dashscope
     #   httpcore
     #   httpx
     #   kubernetes
     #   requests
-cffi==2.0.0 ; sys_platform == 'win32'
+cffi==2.0.0 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via
     #   argon2-cffi-bindings
     #   cryptography
-charset-normalizer==3.4.7 ; sys_platform == 'win32'
+charset-normalizer==3.4.7 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via
     #   pdfminer-six
     #   requests
@@ -77,7 +77,7 @@ chromadb==1.5.9 ; sys_platform == 'win32'
     # via
     #   backend
     #   langchain-chroma
-click==8.4.1 ; sys_platform == 'win32'
+click==8.4.1 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via
     #   huggingface-hub
     #   python-oxmsg
@@ -99,8 +99,9 @@ confection==1.3.3 ; sys_platform == 'win32'
     #   weasel
 contourpy==1.3.3 ; sys_platform == 'win32'
     # via matplotlib
-cryptography==49.0.0 ; sys_platform == 'win32'
+cryptography==49.0.0 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via
+    #   backend
     #   dashscope
     #   google-auth
     #   pdfminer-six
@@ -112,21 +113,21 @@ cymem==2.0.13 ; sys_platform == 'win32'
     #   preshed
     #   spacy
     #   thinc
-dashscope==1.25.21 ; sys_platform == 'win32'
+dashscope==1.25.21 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via
     #   backend
     #   langchain-dashscope
-dataclasses-json==0.6.7 ; sys_platform == 'win32'
+dataclasses-json==0.6.7 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via langchain-community
-distro==1.9.0 ; sys_platform == 'win32'
+distro==1.9.0 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via openai
 durationpy==0.10 ; sys_platform == 'win32'
     # via kubernetes
-ecdsa==0.19.2 ; sys_platform == 'win32'
+ecdsa==0.19.2 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via python-jose
 emoji==2.15.0 ; sys_platform == 'win32'
     # via unstructured
-fastapi==0.123.10 ; sys_platform == 'win32'
+fastapi==0.123.10 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via backend
 filelock==3.29.4 ; sys_platform == 'win32'
     # via
@@ -140,7 +141,7 @@ flatbuffers==25.12.19 ; sys_platform == 'win32'
     # via onnxruntime
 fonttools==4.63.0 ; sys_platform == 'win32'
     # via matplotlib
-frozenlist==1.8.0 ; sys_platform == 'win32'
+frozenlist==1.8.0 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via
     #   aiohttp
     #   aiosignal
@@ -161,7 +162,7 @@ googleapis-common-protos==1.75.0 ; sys_platform == 'win32'
     #   google-api-core
     #   grpcio-status
     #   opentelemetry-exporter-otlp-proto-grpc
-greenlet==3.5.1 ; (platform_machine == 'AMD64' and sys_platform == 'win32') or (platform_machine == 'WIN32' and sys_platform == 'win32') or (platform_machine == 'aarch64' and sys_platform == 'win32') or (platform_machine == 'amd64' and sys_platform == 'win32') or (platform_machine == 'ppc64le' and sys_platform == 'win32') or (platform_machine == 'win32' and sys_platform == 'win32') or (platform_machine == 'x86_64' and sys_platform == 'win32')
+greenlet==3.5.1 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or (platform_machine == 'AMD64' and sys_platform == 'win32') or (platform_machine == 'WIN32' and sys_platform == 'win32') or (platform_machine == 'aarch64' and sys_platform == 'win32') or (platform_machine == 'amd64' and sys_platform == 'win32') or (platform_machine == 'ppc64le' and sys_platform == 'win32') or (platform_machine == 'win32' and sys_platform == 'win32') or (platform_machine == 'x86_64' and sys_platform == 'win32')
     # via sqlalchemy
 grpcio==1.81.1 ; sys_platform == 'win32'
     # via
@@ -172,7 +173,7 @@ grpcio==1.81.1 ; sys_platform == 'win32'
     #   opentelemetry-exporter-otlp-proto-grpc
 grpcio-status==1.81.1 ; sys_platform == 'win32'
     # via google-api-core
-h11==0.16.0 ; sys_platform == 'win32'
+h11==0.16.0 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via
     #   httpcore
     #   uvicorn
@@ -180,13 +181,13 @@ hf-xet==1.5.1 ; (platform_machine == 'AMD64' and sys_platform == 'win32') or (pl
     # via huggingface-hub
 html5lib==1.1 ; sys_platform == 'win32'
     # via unstructured
-httpcore==1.0.9 ; sys_platform == 'win32'
+httpcore==1.0.9 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via
     #   httpx
     #   unstructured-client
 httptools==0.8.0 ; sys_platform == 'win32'
     # via uvicorn
-httpx==0.28.1 ; sys_platform == 'win32'
+httpx==0.28.1 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via
     #   backend
     #   chromadb
@@ -198,7 +199,7 @@ httpx==0.28.1 ; sys_platform == 'win32'
     #   openai
     #   unstructured-client
     #   weasel
-httpx-sse==0.4.3 ; sys_platform == 'win32'
+httpx-sse==0.4.3 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via
     #   langchain-community
     #   mcp
@@ -210,7 +211,7 @@ huggingface-hub==1.19.0 ; sys_platform == 'win32'
     #   tokenizers
     #   transformers
     #   unstructured-inference
-idna==3.18 ; sys_platform == 'win32'
+idna==3.18 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via
     #   anyio
     #   httpx
@@ -226,36 +227,36 @@ jinja2==3.1.6 ; sys_platform == 'win32'
     # via
     #   spacy
     #   torch
-jiter==0.15.0 ; sys_platform == 'win32'
+jiter==0.15.0 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via openai
 joblib==1.5.3 ; sys_platform == 'win32'
     # via scikit-learn
-jsonpatch==1.33 ; sys_platform == 'win32'
+jsonpatch==1.33 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via langchain-core
-jsonpointer==3.1.1 ; sys_platform == 'win32'
+jsonpointer==3.1.1 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via jsonpatch
-jsonschema==4.26.0 ; sys_platform == 'win32'
+jsonschema==4.26.0 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via
     #   backend
     #   chromadb
     #   mcp
-jsonschema-specifications==2025.9.1 ; sys_platform == 'win32'
+jsonschema-specifications==2025.9.1 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via jsonschema
 kiwisolver==1.5.0 ; sys_platform == 'win32'
     # via matplotlib
 kubernetes==36.0.2 ; sys_platform == 'win32'
     # via chromadb
-langchain==1.2.15 ; sys_platform == 'win32'
+langchain==1.2.15 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via backend
 langchain-chroma==1.1.0 ; sys_platform == 'win32'
     # via backend
-langchain-classic==1.0.4 ; sys_platform == 'win32'
+langchain-classic==1.0.4 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via
     #   backend
     #   langchain-community
-langchain-community==0.4.1 ; sys_platform == 'win32'
+langchain-community==0.4.1 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via backend
-langchain-core==1.2.31 ; sys_platform == 'win32'
+langchain-core==1.2.31 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via
     #   backend
     #   langchain
@@ -268,31 +269,31 @@ langchain-core==1.2.31 ; sys_platform == 'win32'
     #   langgraph
     #   langgraph-checkpoint
     #   langgraph-prebuilt
-langchain-dashscope==0.1.8 ; sys_platform == 'win32'
+langchain-dashscope==0.1.8 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via backend
-langchain-ollama==1.1.0 ; sys_platform == 'win32'
+langchain-ollama==1.1.0 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via backend
-langchain-openai==1.1.14 ; sys_platform == 'win32'
+langchain-openai==1.1.14 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via backend
-langchain-text-splitters==1.1.2 ; sys_platform == 'win32'
+langchain-text-splitters==1.1.2 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via
     #   backend
     #   langchain-classic
 langdetect==1.0.9 ; sys_platform == 'win32'
     # via unstructured
-langgraph==1.1.6 ; sys_platform == 'win32'
+langgraph==1.1.6 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via
     #   backend
     #   langchain
-langgraph-checkpoint==4.1.1 ; sys_platform == 'win32'
+langgraph-checkpoint==4.1.1 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via
     #   langgraph
     #   langgraph-prebuilt
-langgraph-prebuilt==1.0.10 ; sys_platform == 'win32'
+langgraph-prebuilt==1.0.10 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via langgraph
-langgraph-sdk==0.3.15 ; sys_platform == 'win32'
+langgraph-sdk==0.3.15 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via langgraph
-langsmith==0.8.16 ; sys_platform == 'win32'
+langsmith==0.8.16 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via
     #   backend
     #   langchain-classic
@@ -306,23 +307,23 @@ lxml==6.1.1 ; sys_platform == 'win32'
     #   python-docx
     #   python-pptx
     #   unstructured
-mako==1.4.1 ; sys_platform == 'win32'
+mako==1.4.1 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via alembic
 markdown==3.10.2 ; sys_platform == 'win32'
     # via unstructured
-markdown-it-py==4.2.0 ; sys_platform == 'win32'
+markdown-it-py==4.2.0 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via rich
-markupsafe==3.0.3 ; sys_platform == 'win32'
+markupsafe==3.0.3 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via
     #   jinja2
     #   mako
-marshmallow==3.26.2 ; sys_platform == 'win32'
+marshmallow==3.26.2 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via dataclasses-json
 matplotlib==3.11.0 ; sys_platform == 'win32'
     # via unstructured-inference
-mcp==1.28.0 ; sys_platform == 'win32'
+mcp==1.28.0 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via backend
-mdurl==0.1.2 ; sys_platform == 'win32'
+mdurl==0.1.2 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via markdown-it-py
 ml-dtypes==0.5.4 ; sys_platform == 'win32'
     # via onnx
@@ -332,7 +333,7 @@ modelscope==1.37.1 ; sys_platform == 'win32'
     # via backend
 mpmath==1.3.0 ; sys_platform == 'win32'
     # via sympy
-multidict==6.7.1 ; sys_platform == 'win32'
+multidict==6.7.1 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via
     #   aiohttp
     #   yarl
@@ -341,7 +342,7 @@ murmurhash==1.0.15 ; sys_platform == 'win32'
     #   preshed
     #   spacy
     #   thinc
-mypy-extensions==1.1.0 ; sys_platform == 'win32'
+mypy-extensions==1.1.0 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via typing-inspect
 narwhals==2.22.1 ; sys_platform == 'win32'
     # via scikit-learn
@@ -349,7 +350,7 @@ networkx==3.6.1 ; sys_platform == 'win32'
     # via torch
 numba==0.65.1 ; sys_platform == 'win32'
     # via unstructured
-numpy==2.4.6 ; sys_platform == 'win32'
+numpy==2.4.6 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via
     #   accelerate
     #   blis
@@ -380,7 +381,7 @@ oauthlib==3.3.1 ; sys_platform == 'win32'
     # via requests-oauthlib
 olefile==0.47 ; sys_platform == 'win32'
     # via python-oxmsg
-ollama==0.6.2 ; sys_platform == 'win32'
+ollama==0.6.2 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via langchain-ollama
 onnx==1.22.0 ; sys_platform == 'win32'
     # via unstructured-inference
@@ -388,7 +389,7 @@ onnxruntime==1.27.0 ; sys_platform == 'win32'
     # via
     #   chromadb
     #   unstructured-inference
-openai==2.41.1 ; sys_platform == 'win32'
+openai==2.41.1 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via langchain-openai
 opencv-python==4.13.0.92 ; sys_platform == 'win32'
     # via unstructured-inference
@@ -412,16 +413,16 @@ opentelemetry-sdk==1.42.1 ; sys_platform == 'win32'
     #   opentelemetry-exporter-otlp-proto-grpc
 opentelemetry-semantic-conventions==0.63b1 ; sys_platform == 'win32'
     # via opentelemetry-sdk
-orjson==3.11.9 ; sys_platform == 'win32'
+orjson==3.11.9 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via
     #   chromadb
     #   langgraph-sdk
     #   langsmith
-ormsgpack==1.12.2 ; sys_platform == 'win32'
+ormsgpack==1.12.2 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via langgraph-checkpoint
 overrides==7.7.0 ; sys_platform == 'win32'
     # via chromadb
-packaging==26.2 ; sys_platform == 'win32'
+packaging==26.2 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via
     #   accelerate
     #   build
@@ -450,7 +451,7 @@ pi-heif==1.4.0 ; sys_platform == 'win32'
     # via unstructured
 pikepdf==10.8.0 ; sys_platform == 'win32'
     # via unstructured
-pillow==12.2.0 ; sys_platform == 'win32'
+pillow==12.2.0 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via
     #   backend
     #   imagehash
@@ -465,7 +466,7 @@ preshed==3.0.13 ; sys_platform == 'win32'
     # via
     #   spacy
     #   thinc
-propcache==0.5.2 ; sys_platform == 'win32'
+propcache==0.5.2 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via
     #   aiohttp
     #   yarl
@@ -487,7 +488,7 @@ psutil==7.2.2 ; sys_platform == 'win32'
     # via
     #   accelerate
     #   unstructured
-pyasn1==0.6.3 ; sys_platform == 'win32'
+pyasn1==0.6.3 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via
     #   pyasn1-modules
     #   python-jose
@@ -496,9 +497,9 @@ pyasn1-modules==0.4.2 ; sys_platform == 'win32'
     # via google-auth
 pybase64==1.4.3 ; sys_platform == 'win32'
     # via chromadb
-pycparser==3.0 ; implementation_name != 'PyPy' and sys_platform == 'win32'
+pycparser==3.0 ; (implementation_name != 'PyPy' and platform_machine == 'x86_64' and sys_platform == 'linux') or (implementation_name != 'PyPy' and sys_platform == 'win32')
     # via cffi
-pydantic==2.12.5 ; sys_platform == 'win32'
+pydantic==2.12.5 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via
     #   backend
     #   chromadb
@@ -516,21 +517,21 @@ pydantic==2.12.5 ; sys_platform == 'win32'
     #   thinc
     #   unstructured-client
     #   weasel
-pydantic-core==2.41.5 ; sys_platform == 'win32'
+pydantic-core==2.41.5 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via pydantic
-pydantic-settings==2.13.1 ; sys_platform == 'win32'
+pydantic-settings==2.13.1 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via
     #   backend
     #   chromadb
     #   langchain-community
     #   mcp
-pygments==2.20.0 ; sys_platform == 'win32'
+pygments==2.20.0 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via rich
-pyjwt==2.13.0 ; sys_platform == 'win32'
+pyjwt==2.13.0 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via mcp
 pymupdf==1.27.2.3 ; sys_platform == 'win32'
     # via backend
-pymysql==1.2.0 ; sys_platform == 'win32'
+pymysql==1.2.0 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via aiomysql
 pyparsing==3.3.2 ; sys_platform == 'win32'
     # via matplotlib
@@ -553,15 +554,17 @@ python-dateutil==2.9.0.post0 ; sys_platform == 'win32'
     #   matplotlib
     #   pandas
 python-docx==1.2.0 ; sys_platform == 'win32'
-    # via unstructured
-python-dotenv==1.2.2 ; sys_platform == 'win32'
+    # via
+    #   backend
+    #   unstructured
+python-dotenv==1.2.2 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via
     #   backend
     #   pydantic-settings
     #   uvicorn
 python-iso639==2026.4.20 ; sys_platform == 'win32'
     # via unstructured
-python-jose==3.5.0 ; sys_platform == 'win32'
+python-jose==3.5.0 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via backend
 python-magic==0.4.27 ; sys_platform == 'win32'
     # via
@@ -569,7 +572,7 @@ python-magic==0.4.27 ; sys_platform == 'win32'
     #   unstructured
 python-magic-bin==0.4.14 ; sys_platform == 'win32'
     # via backend
-python-multipart==0.0.32 ; sys_platform == 'win32'
+python-multipart==0.0.32 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via
     #   backend
     #   mcp
@@ -581,7 +584,7 @@ pywavelets==1.9.0 ; sys_platform == 'win32'
     # via imagehash
 pywin32==312 ; sys_platform == 'win32'
     # via mcp
-pyyaml==6.0.3 ; sys_platform == 'win32'
+pyyaml==6.0.3 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via
     #   accelerate
     #   backend
@@ -594,24 +597,24 @@ pyyaml==6.0.3 ; sys_platform == 'win32'
     #   timm
     #   transformers
     #   uvicorn
-rank-bm25==0.2.2 ; sys_platform == 'win32'
+rank-bm25==0.2.2 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via backend
 rapidfuzz==3.14.5 ; sys_platform == 'win32'
     # via
     #   unstructured
     #   unstructured-inference
-redis==8.0.0 ; sys_platform == 'win32'
+redis==8.0.0 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via backend
-referencing==0.37.0 ; sys_platform == 'win32'
+referencing==0.37.0 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via
     #   jsonschema
     #   jsonschema-specifications
-regex==2026.5.9 ; sys_platform == 'win32'
+regex==2026.5.9 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via
     #   tiktoken
     #   transformers
     #   unstructured
-requests==2.32.5 ; sys_platform == 'win32'
+requests==2.32.5 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via
     #   backend
     #   dashscope
@@ -628,20 +631,20 @@ requests==2.32.5 ; sys_platform == 'win32'
     #   unstructured
 requests-oauthlib==2.0.0 ; sys_platform == 'win32'
     # via kubernetes
-requests-toolbelt==1.0.0 ; sys_platform == 'win32'
+requests-toolbelt==1.0.0 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via
     #   langsmith
     #   unstructured-client
-rich==15.0.0 ; sys_platform == 'win32'
+rich==15.0.0 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via
     #   chromadb
     #   dashscope
     #   typer
-rpds-py==2026.5.1 ; sys_platform == 'win32'
+rpds-py==2026.5.1 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via
     #   jsonschema
     #   referencing
-rsa==4.9.1 ; sys_platform == 'win32'
+rsa==4.9.1 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via python-jose
 safetensors==0.8.0 ; sys_platform == 'win32'
     # via
@@ -664,9 +667,9 @@ setuptools==81.0.0 ; sys_platform == 'win32'
     #   spacy
     #   thinc
     #   torch
-shellingham==1.5.4 ; sys_platform == 'win32'
+shellingham==1.5.4 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via typer
-six==1.17.0 ; sys_platform == 'win32'
+six==1.17.0 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via
     #   ecdsa
     #   html5lib
@@ -675,7 +678,7 @@ six==1.17.0 ; sys_platform == 'win32'
     #   python-dateutil
 smart-open==7.6.1 ; sys_platform == 'win32'
     # via weasel
-sniffio==1.3.1 ; sys_platform == 'win32'
+sniffio==1.3.1 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via openai
 soupsieve==2.8.4 ; sys_platform == 'win32'
     # via beautifulsoup4
@@ -685,7 +688,7 @@ spacy-legacy==3.0.12 ; sys_platform == 'win32'
     # via spacy
 spacy-loggers==1.0.5 ; sys_platform == 'win32'
     # via spacy
-sqlalchemy==2.0.51 ; sys_platform == 'win32'
+sqlalchemy==2.0.51 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via
     #   alembic
     #   backend
@@ -696,9 +699,9 @@ srsly==2.5.3 ; sys_platform == 'win32'
     #   spacy
     #   thinc
     #   weasel
-sse-starlette==3.4.4 ; sys_platform == 'win32'
+sse-starlette==3.4.4 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via mcp
-starlette==0.50.0 ; sys_platform == 'win32'
+starlette==0.50.0 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via
     #   backend
     #   fastapi
@@ -706,7 +709,7 @@ starlette==0.50.0 ; sys_platform == 'win32'
     #   sse-starlette
 sympy==1.14.0 ; sys_platform == 'win32'
     # via torch
-tenacity==9.1.4 ; sys_platform == 'win32'
+tenacity==9.1.4 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via
     #   chromadb
     #   langchain-community
@@ -715,7 +718,7 @@ thinc==8.3.13 ; sys_platform == 'win32'
     # via spacy
 threadpoolctl==3.6.0 ; sys_platform == 'win32'
     # via scikit-learn
-tiktoken==0.7.0 ; sys_platform == 'win32'
+tiktoken==0.7.0 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via
     #   langchain-dashscope
     #   langchain-openai
@@ -735,7 +738,7 @@ torch==2.12.0+cu132 ; sys_platform == 'win32'
     #   unstructured-inference
 torchvision==0.27.0 ; sys_platform == 'win32'
     # via timm
-tqdm==4.68.2 ; sys_platform == 'win32'
+tqdm==4.68.2 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via
     #   backend
     #   chromadb
@@ -751,7 +754,7 @@ transformers==5.12.1 ; sys_platform == 'win32'
     #   backend
     #   sentence-transformers
     #   unstructured-inference
-typer==0.25.1 ; sys_platform == 'win32'
+typer==0.25.1 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via
     #   chromadb
     #   dashscope
@@ -759,7 +762,7 @@ typer==0.25.1 ; sys_platform == 'win32'
     #   spacy
     #   transformers
     #   weasel
-typing-extensions==4.15.0 ; sys_platform == 'win32'
+typing-extensions==4.15.0 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via
     #   aiohttp
     #   aiosignal
@@ -791,9 +794,9 @@ typing-extensions==4.15.0 ; sys_platform == 'win32'
     #   typing-inspect
     #   typing-inspection
     #   unstructured
-typing-inspect==0.9.0 ; sys_platform == 'win32'
+typing-inspect==0.9.0 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via dataclasses-json
-typing-inspection==0.4.2 ; sys_platform == 'win32'
+typing-inspection==0.4.2 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via
     #   mcp
     #   pydantic
@@ -808,16 +811,16 @@ unstructured-inference==1.6.13 ; sys_platform == 'win32'
     # via unstructured
 unstructured-pytesseract==0.3.15 ; sys_platform == 'win32'
     # via unstructured
-urllib3==2.7.0 ; sys_platform == 'win32'
+urllib3==2.7.0 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via
     #   kubernetes
     #   modelscope
     #   requests
-uuid-utils==0.16.1 ; sys_platform == 'win32'
+uuid-utils==0.16.1 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via
     #   langchain-core
     #   langsmith
-uvicorn==0.49.0 ; sys_platform == 'win32'
+uvicorn==0.49.0 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via
     #   backend
     #   chromadb
@@ -833,11 +836,11 @@ weasel==1.0.0 ; sys_platform == 'win32'
     # via spacy
 webencodings==0.5.1 ; sys_platform == 'win32'
     # via html5lib
-websocket-client==1.9.0 ; sys_platform == 'win32'
+websocket-client==1.9.0 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via
     #   dashscope
     #   kubernetes
-websockets==16.0 ; sys_platform == 'win32'
+websockets==16.0 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via
     #   langsmith
     #   uvicorn
@@ -847,11 +850,11 @@ wrapt==2.2.1 ; sys_platform == 'win32'
     #   unstructured
 xlsxwriter==3.2.9 ; sys_platform == 'win32'
     # via python-pptx
-xxhash==3.7.0 ; sys_platform == 'win32'
+xxhash==3.7.0 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via
     #   langgraph
     #   langsmith
-yarl==1.24.2 ; sys_platform == 'win32'
+yarl==1.24.2 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via aiohttp
-zstandard==0.25.0 ; sys_platform == 'win32'
+zstandard==0.25.0 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'
     # via langsmith

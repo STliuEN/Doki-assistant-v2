@@ -1,6 +1,8 @@
-import asyncio
+from __future__ import annotations
 
-from langchain_chroma import Chroma
+import asyncio
+from typing import TYPE_CHECKING
+
 from langchain_classic.retrievers import EnsembleRetriever
 from langchain_community.retrievers import BM25Retriever
 from langchain_core.documents import Document
@@ -9,6 +11,9 @@ from langchain_core.retrievers import BaseRetriever
 from app.utils.config import chroma_config
 
 from .empty_retriever import EmptyRetriever
+
+if TYPE_CHECKING:
+    from langchain_chroma import Chroma
 
 
 class HybridRetriever:
