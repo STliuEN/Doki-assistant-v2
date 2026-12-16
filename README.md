@@ -54,7 +54,9 @@ Doki Assistant 是面向个人创作者的 AI 工作台。每个账户可以在�
 
 ## 开始使用
 
-当前开发环境以 **Windows、Python 3.12、uv、Node.js 22.12+、MySQL** 为基础，按所选功能配置 Redis 和模型服务。
+在 Linux x86_64 或 Docker Desktop 上可按 [Docker 部署与恢复](docs/docker-readiness.md)启动整套工作台。本地入口为 `http://127.0.0.1:18081`。默认 CPU 镜像可接外部模型对话和翻译，如需内置检索可改用 `retrieval` 镜像。
+
+本机开发环境以 **Windows、Python 3.12、uv、Node.js 22.12+、MySQL** 为基础，按所选功能配置 Redis 和模型服务。
 
 从仓库根目录安装开发依赖：
 
@@ -98,7 +100,7 @@ docs/             使用、开发、模型接入与架构文档
 | --- | --- |
 | [工作台指南](docs/workbench.md) | 配置首页、独立翻译、可选笔记和检索、固定步骤与事件 |
 | [产品方向](docs/product-direction-workbench.md) | 工作台、云部署与音乐制作路线 |
-| [Docker 部署准备清单](docs/docker-readiness.md) | Linux 依赖、容器角色、持久化与后续部署验收 |
+| [Docker 部署与恢复](docs/docker-readiness.md) | Linux CPU 镜像、Compose 启动、独立 Worker、加密备份和恢复演练 |
 | [仓库规则](AGENTS.md) | 分工、分支与 PR 机制、远端白名单与标准流程 |
 | [协作流程](docs/CONTRIBUTING.md) | 新人上手、分支操作、提交规范与 PR 自查 |
 | [本地开发](docs/development.md) | 环境准备、启动方式与开发检查 |

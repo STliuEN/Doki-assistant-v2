@@ -14,6 +14,7 @@ from app.db.business_owner import business_owner_filter, business_owner_matches
 from app.db.uow import SqlUnitOfWork
 from app.jobs.repository import JobRepository, payload_digest
 from app.jobs.runner import JobHandlerError, JobHandlerRegistry
+from app.models.identity_domain import User
 from app.models.job_domain import Job
 from app.models.memory_item import MemoryItem
 from app.models.note import Note
@@ -60,6 +61,32 @@ def business_handlers(factory, *, projector=None, tagger=None) -> JobHandlerRegi
                 raise JobHandlerError('projection_stage_not_enabled', 'Knowledge generation activation requires E5', permanent=True)
         return {'schema_version': 1, 'projected': True}
 
+    async def verify_enrichment(session, context, payload, owner, *, lock=False):
+        query = select(Job).where(Job.id == context.job_id)
+        job = await session.scalar(query.with_for_update() if lock else query)
+        now = await JobRepository(session)._database_now()
+        if (
+            job is None
+            or job.status != "running"
+            or job.lease_owner != context.lease_owner
+            or job.fencing_token != context.fencing_token
+            or job.lease_expires_at is None
+            or job.lease_expires_at.replace(tzinfo=None) <= now.replace(tzinfo=None)
+        ):
+            raise JobHandlerError("stale_fencing_token", "Note enrichment lease no longer current")
+        if (
+            job.owner_scope_type != "user"
+            or job.owner_scope_id != owner
+            or job.job_type != context.job_type
+            or job.payload_digest != payload_digest(payload)
+        ):
+            raise JobHandlerError("job_payload_mismatch", "Business job identity mismatch", permanent=True)
+        # Serialize writeback with save_workbench, including a first-time opt-out.
+        status = select(User.status).where(User.id == owner)
+        if await session.scalar(status.with_for_update() if lock else status) != "active":
+            raise JobHandlerError("owner_inactive", "Note owner is inactive", permanent=True)
+        return job
+
     async def enrich(payload, context):
         try:
             owner = canonical_uuid(payload["owner_id"])
@@ -73,6 +100,7 @@ def business_handlers(factory, *, projector=None, tagger=None) -> JobHandlerRegi
             await bind_e5_user_scope(session, owner)
             from app.db.business_authority import E5_RAG_ENABLED
 
+            await verify_enrichment(session, context, payload, owner)
             policy = await read_workbench(session, owner)
             if not policy.enabled("notes"):
                 return {"schema_version": 1, "skipped": True}
@@ -95,6 +123,8 @@ def business_handlers(factory, *, projector=None, tagger=None) -> JobHandlerRegi
             from app.utils.prompt_loader import load_prompt
             prompt = load_prompt('auto_tag_prompt').replace('{content}', original_content)
             try:
+                if init_manager.chat_model is None:
+                    await init_manager._init_models()
                 response = await asyncio.wait_for(init_manager.chat_model.ainvoke([HumanMessage(content=prompt)]), timeout=60)
             except (TimeoutError, httpx.TimeoutException) as error:
                 raise JobHandlerError('model_timeout', 'Note metadata model timed out') from error
@@ -124,30 +154,13 @@ def business_handlers(factory, *, projector=None, tagger=None) -> JobHandlerRegi
         async with SqlUnitOfWork(factory) as uow:
             session = uow.require_session()
             await bind_e5_user_scope(session, owner)
-            job = await session.scalar(select(Job).where(Job.id == context.job_id).with_for_update())
-            now = await JobRepository(session)._database_now()
-            if (
-                job is None
-                or job.status != "running"
-                or job.lease_owner != context.lease_owner
-                or job.fencing_token != context.fencing_token
-                or job.lease_expires_at is None
-                or job.lease_expires_at.replace(tzinfo=None) <= now.replace(tzinfo=None)
-            ):
-                raise JobHandlerError('stale_fencing_token', 'Note enrichment lease no longer current')
-            if (
-                job.owner_scope_type != "user"
-                or job.owner_scope_id != owner
-                or job.job_type != context.job_type
-                or job.payload_digest != payload_digest(payload)
-            ):
-                raise JobHandlerError('job_payload_mismatch', 'Business job identity mismatch', permanent=True)
+            job = await verify_enrichment(session, context, payload, owner, lock=True)
             session.info['e4_correlation_id'] = job.correlation_id
             session.info['e4_actor_id'] = owner
             note = await session.scalar(select(Note).where(Note.id == identifier, business_owner_filter(Note, owner)).with_for_update())
             if note is None or note.content != original_content or note.tags != original_tags or note.category != original_category:
                 return {'schema_version': 1, 'skipped': True}
-            policy = await read_workbench(session, owner)
+            policy = await read_workbench(session, owner, lock=True)
             if not policy.enabled("notes"):
                 return {"schema_version": 1, "skipped": True}
             note.tags, note.category = tags, category

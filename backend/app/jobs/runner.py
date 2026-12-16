@@ -262,8 +262,8 @@ class SqlJobRunner:
 
         if not self.enabled:
             return False
-        self._set_snapshot(last_poll_at=datetime.now(UTC))
         claim = await self._claim()
+        self._set_snapshot(last_poll_at=datetime.now(UTC))
         if claim is None:
             return False
         job, attempt = claim
@@ -440,14 +440,7 @@ class SqlJobRunner:
                 value = handler(payload, context)
                 return await value if inspect.isawaitable(value) else value
 
-        result = authorized_handler()
-        if inspect.isawaitable(result):
-            handler_task = asyncio.create_task(result, name=f"e2-job-{job_id}")
-        else:
-            async def _completed():
-                return result
-
-            handler_task = asyncio.create_task(_completed(), name=f"e2-job-{job_id}")
+        handler_task = asyncio.create_task(authorized_handler(), name=f"e2-job-{job_id}")
         try:
             while True:
                 done, _ = await asyncio.wait((handler_task,), timeout=self.config.heartbeat_seconds)
@@ -467,19 +460,13 @@ class SqlJobRunner:
                 if not await self._heartbeat(job_id=job_id, fencing_token=fencing_token):
                     if context.sql_completed.is_set() or handler_task.done():
                         continue
-                    handler_task.cancel()
-                    try:
-                        await handler_task
-                    except (asyncio.CancelledError, Exception):
-                        pass
                     raise LeaseLostError("job lease was lost during handler execution")
-        except asyncio.CancelledError:
-            handler_task.cancel()
-            try:
-                await handler_task
-            except (asyncio.CancelledError, Exception):
-                pass
-            raise
+        finally:
+            # A failed heartbeat (including a database exception) must not leave
+            # the handler running concurrently with the next claim.
+            if not handler_task.done():
+                handler_task.cancel()
+            await asyncio.gather(handler_task, return_exceptions=True)
 
     async def _acquire_process_lock(self) -> bool:
         session = self.session_factory()
@@ -501,6 +488,17 @@ class SqlJobRunner:
         except Exception:
             await session.close()
             raise
+
+    async def check_process_lock(self) -> bool:
+        """A reconnect or MySQL restart drops connection-scoped ownership."""
+        session = self._lock_session
+        if session is None:
+            return False
+        if session.get_bind().dialect.name != "mysql":
+            return True
+        return bool(await session.scalar(
+            text("SELECT IS_USED_LOCK(:name) = CONNECTION_ID()"), {"name": self.lock_name},
+        ))
 
     async def _release_process_lock(self) -> None:
         session, self._lock_session = self._lock_session, None

@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import asyncio
 import hashlib
 import os
@@ -6,8 +8,8 @@ import threading
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-from langchain_chroma import Chroma
 from langchain_core.documents import Document
 from langchain_core.embeddings import Embeddings
 from sqlalchemy import select
@@ -21,9 +23,11 @@ from app.utils.config import chroma_config
 from app.utils.image_extractor import delete_image_directory, delete_user_all_images
 from app.utils.path_tool import get_abstract_path
 
-from .document_handler import DocumentProcessor
 from .md5_manager import MD5Store
 from .retrievers.hybrid_retriever import HybridRetriever
+
+if TYPE_CHECKING:
+    from langchain_chroma import Chroma
 
 
 def _clear_chroma_cache():
@@ -141,6 +145,10 @@ class VectorStoreService:
             VectorStoreService._initialized = True
 
     def _init_chroma(self, persist_dir: str):
+        from langchain_chroma import Chroma
+
+        from .document_handler import DocumentProcessor
+
         self.persist_dir = persist_dir
         create_collections = self._preflight_existing_projection(persist_dir)
         self.vectors_store = Chroma(
@@ -364,6 +372,8 @@ class VectorStoreService:
 
     def _create_store(self, collection_name: str, embedding_config: EmbeddingConfigData) -> Chroma:
         embed_model = get_embedding_config_service().create_embedding_model(embedding_config)
+        from langchain_chroma import Chroma
+
         return Chroma(
             collection_name=collection_name,
             embedding_function=embed_model,

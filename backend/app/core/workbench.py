@@ -1,5 +1,6 @@
 """A request-local policy shared by SSE, Agent tools and SQL write hooks."""
 
+import os
 from contextlib import asynccontextmanager, contextmanager
 from contextvars import ContextVar
 
@@ -31,9 +32,15 @@ def workbench_scope(owner: str, config: WorkbenchConfig):
         _scope.reset(token)
 
 
-async def read_workbench(db, owner: str) -> WorkbenchConfig:
-    row = await db.get(UserWorkbench, owner)
-    return WorkbenchConfig.model_validate(row.settings) if row else WorkbenchConfig()
+async def read_workbench(db, owner: str, *, lock: bool = False) -> WorkbenchConfig:
+    if lock:
+        row = await db.get(UserWorkbench, owner, with_for_update=True, populate_existing=True)
+    else:
+        row = await db.get(UserWorkbench, owner)
+    if row:
+        return WorkbenchConfig.model_validate(row.settings)
+    # Only new profiles inherit the image default. Keep saved preferences intact.
+    return WorkbenchConfig(disabled=["knowledge"]) if os.getenv("DOKI_PROFILE") == "core" else WorkbenchConfig()
 
 
 @asynccontextmanager

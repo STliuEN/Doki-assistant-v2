@@ -16,8 +16,8 @@
 
 ## 产品方向
 
-- [产品方向与部署路线](product-direction-workbench.md)列出 P0 成果和后续 Docker、云端与音乐制作的验收目标。
-- [Docker 部署准备清单](docker-readiness.md)盘点 Linux 依赖、运行角色、数据卷、密钥、健康检查和恢复演练。
+- [产品方向与部署路线](product-direction-workbench.md)说明 P0 到 P1.4 的交付范围和下一步只读音乐工程原型。
+- [Docker 部署与恢复](docker-readiness.md)提供本地 Compose 启动、独立 Worker 排障、加密备份和双账户恢复演练。
 
 ## 协作与规范
 
