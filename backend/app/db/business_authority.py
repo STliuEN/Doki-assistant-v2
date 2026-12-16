@@ -18,7 +18,7 @@ from app.jobs.config import JobRuntimeConfig
 from app.jobs.repository import JobBackpressureError, JobRepository, payload_digest
 from app.models.chat_history import ChatMessage, ChatSession
 from app.models.embedding_config import UserEmbeddingConfig
-from app.models.identity_domain import User
+from app.models.identity_domain import User, UserWorkbench
 from app.models.job_domain import AuditEvent, Job
 from app.models.knowledge_document import KnowledgeSourceDocument
 from app.models.memory_item import MemoryItem
@@ -26,6 +26,7 @@ from app.models.model_config import UserModelConfig
 from app.models.note import Note
 from app.models.note_template import NoteTemplate
 from app.models.skill_domain import SkillRunBinding
+from app.schemas.workbench import WorkbenchConfig
 
 E5_RAG_ENABLED = __import__("os").getenv("E5_RAG_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}
 
@@ -274,8 +275,12 @@ def record_business_writes(session, _context, _instances):
                 if isinstance(column_type, DateTime) and isinstance(value, datetime) and attribute.key in changed:
                     setattr(row, attribute.key, _normalise_datetime(value, column_type, session.get_bind().dialect))
         owner = _owner(session, row) if isinstance(row, OWNER_MODELS) else None
-        if owner is not None:
-            _enforce_e5_scope_gate(session, owner, row, operation, changed)
+        policy = None
+        if owner is not None and isinstance(row, (Note, KnowledgeSourceDocument, UserEmbeddingConfig)):
+            settings = session.get(UserWorkbench, owner)
+            policy = WorkbenchConfig.model_validate(settings.settings) if settings else WorkbenchConfig()
+            if policy.enabled("knowledge") and (not isinstance(row, Note) or policy.enabled("notes")):
+                _enforce_e5_scope_gate(session, owner, row, operation, changed)
         if hasattr(row, "canonical_id"):
             _immutable(row, ("id", "canonical_id"))
             if not row.canonical_id:
@@ -331,14 +336,15 @@ def record_business_writes(session, _context, _instances):
                 after_json={"operation": operation, "fields": sorted(changed - SHADOW_FIELDS)},
             )
         )
-        if owner:
+        if owner and policy is not None:
             job_type = _projection(row, operation, changed)
-            if job_type:
+            if job_type and policy.allows_job(job_type):
                 job = enqueue_business_job(session, row, owner, job_type, correlation, event_id)
                 state = session.info.get("e5_locked_states", {}).get(owner)
                 if E5_RAG_ENABLED and state is not None and state.status == "building" and state.job_id is None:
                     state.job_id = job.id
-            if isinstance(row, Note) and operation == "created" and row.tags is None and row.category is None:
+            if (isinstance(row, Note) and operation == "created" and row.tags is None and row.category is None
+                    and policy.allows_job("e4.note.enrich")):
                 enqueue_business_job(session, row, owner, "e4.note.enrich", correlation, event_id)
 
 

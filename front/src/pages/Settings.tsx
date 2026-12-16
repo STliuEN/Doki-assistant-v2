@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { Sun, Moon, Languages } from 'lucide-react'
 import { useThemeStore } from '../stores/useThemeStore'
 import { useLanguageStore } from '../stores/useLanguageStore'
+import WorkbenchSettings from '../features/workbench/WorkbenchSettings'
 import i18n from '../i18n'
 
 export default function Settings() {
@@ -19,6 +20,7 @@ export default function Settings() {
       <h1 className="font-heading text-xl font-semibold text-[var(--color-text)] mb-8">{t('settings.title')}</h1>
 
       <div className="space-y-6">
+        <WorkbenchSettings />
         <div className="bg-[var(--color-card)] rounded-lg border border-[var(--color-border)] p-6 space-y-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">

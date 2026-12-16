@@ -117,10 +117,7 @@ async def verify_database_schema() -> None:
             "database or audit and stamp an existing database before startup"
         ) from exc
 
-    expected_revisions = {(DATABASE_SCHEMA_REVISION,)}
-    if guard is None:
-        expected_revisions.add((schema_revision.E8_DATABASE_SCHEMA_REVISION,))
-    if revisions not in expected_revisions:
+    if revisions != (DATABASE_SCHEMA_REVISION,):
         raise RuntimeError(
             f"Database schema revisions {revisions!r} do not match required revision {DATABASE_SCHEMA_REVISION!r}; run 'alembic upgrade head'"
         )

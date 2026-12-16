@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.e4_process_environment import E4_PROCESS_ENVIRONMENT
 from app.core.logger_handler import logger
+from app.core.workbench import current_workbench, require_enabled
 from app.models.knowledge_document import KnowledgeSourceDocument
 from app.rag.sse_models import SliceResult, SSEEvent
 from app.rag.task_queue import TaskQueue
@@ -41,6 +42,7 @@ MAX_FOLDER_SIZE = 200 * 1024 * 1024
 
 def ensure_chroma_projection_available() -> None:
     """Fail before a streaming response or config mutation starts."""
+    require_enabled("knowledge")
     if not E4_PROCESS_ENVIRONMENT.get("E4_MIGRATION_ENABLED"):
         VectorStoreService()
 
@@ -132,6 +134,7 @@ class KnowledgeService:
     """SQL original ingestion and legacy projection compatibility."""
 
     async def accept_sql_uploads(self, files, user_id, db):
+        require_enabled("knowledge")
         config = await get_embedding_config_service().get_user_config(db, user_id)
         documents = []
         total_size = 0
@@ -154,6 +157,7 @@ class KnowledgeService:
 
     async def handle_add_vector_single(self, file: UploadFile, user_id: str, db: AsyncSession | None = None) -> str:
         """处理添加单个向量逻辑"""
+        require_enabled("knowledge")
         store = VectorStoreService()
 
         if file.size > MAX_FILE_SIZE:
@@ -181,6 +185,7 @@ class KnowledgeService:
 
     async def handle_add_vector_multiple(self, files: list[UploadFile], user_id: str, db: AsyncSession | None = None) -> list[str]:
         """处理添加多个向量逻辑"""
+        require_enabled("knowledge")
         total_size = 0
         for file in files:
             total_size += file.size or 0
@@ -357,6 +362,7 @@ class KnowledgeService:
         return result.chunk_count
 
     async def rebuild_all_user_indexes(self, user_id: str, db: AsyncSession) -> dict:
+        require_enabled("knowledge")
         embedding_config = await get_embedding_config_service().get_user_config(db, user_id)
         store = VectorStoreService()
         await store.reset_user_indexes(user_id, db=db)
@@ -375,7 +381,7 @@ class KnowledgeService:
                 failed_count += 1
                 logger.error(f"【知识库】重建文档索引失败 {source_doc.original_filename}: {exc}")
 
-        note_count = await store.rebuild_user_notes_index(db, user_id)
+        note_count = await store.rebuild_user_notes_index(db, user_id) if current_workbench().enabled("notes") else 0
         return {
             "knowledge_total": len(sources),
             "knowledge_success": success_count,
@@ -538,6 +544,7 @@ class KnowledgeService:
         """
         处理多个文件上传并返回流式进度（多线程切片 + 单线程串行写入）
         """
+        require_enabled("knowledge")
         total_files = len(files)
         logger.info(f"【SSE上传】开始处理文件上传，文件数量: {total_files}，用户ID: {user_id}")
 
@@ -591,12 +598,14 @@ class KnowledgeService:
 
     async def clean_user_upload(self, user_id: str, db: AsyncSession | None = None) -> None:
         """处理删除用户上传的所有向量逻辑"""
+        require_enabled("knowledge")
         store = VectorStoreService()
         await store.delete_user_documents(user_id)
         if db is not None:
             await get_knowledge_document_service().delete_all(db, user_id)
 
     async def handle_clear_user_md5(self, user_id: str, delete_documents: bool = True) -> None:
+        require_enabled("knowledge")
         store = VectorStoreService()
         await store.delete_user_md5(user_id, delete_documents)
         if delete_documents:
@@ -605,6 +614,7 @@ class KnowledgeService:
             logger.info(f"【知识库】清空用户 {user_id} 的MD5记录（保留知识库文档）")
 
     async def handle_delete_single_md5(self, user_id: str, md5_value: str, delete_documents: bool = True) -> bool:
+        require_enabled("knowledge")
         store = VectorStoreService()
         success = await store.delete_single_md5(user_id, md5_value, delete_documents)
         if success:
@@ -614,6 +624,7 @@ class KnowledgeService:
         return success
 
     async def handle_delete_by_filename(self, user_id: str, filename: str, delete_documents: bool = True, db: AsyncSession | None = None) -> bool:
+        require_enabled("knowledge")
         store = VectorStoreService()
         source_doc = None
         if db is not None:
@@ -631,14 +642,17 @@ class KnowledgeService:
         return success
 
     async def handle_get_md5_info(self, user_id: str, md5_value: str):
+        require_enabled("knowledge")
         store = VectorStoreService()
         return await store.get_md5_info(user_id, md5_value)
 
     async def handle_get_all_md5_records(self, user_id: str):
+        require_enabled("knowledge")
         store = VectorStoreService()
         return await store.get_all_md5_records(user_id)
 
     async def handle_get_user_knowledge(self, user_id: str, db: AsyncSession | None = None) -> list:
+        require_enabled("knowledge")
         if db is not None:
             documents = await get_knowledge_document_service().list_sources(db, user_id)
         else:
@@ -648,6 +662,7 @@ class KnowledgeService:
         return documents
 
     async def handle_get_document_detail(self, user_id: str, filename: str) -> dict:
+        require_enabled("knowledge")
         store = VectorStoreService()
         document = await store.get_document_detail(user_id, filename)
         if not document:
@@ -656,6 +671,7 @@ class KnowledgeService:
         return document
 
     async def handle_get_document_chunks(self, user_id: str, filename: str) -> dict:
+        require_enabled("knowledge")
         store = VectorStoreService()
         chunks = await store.get_document_chunks(user_id, filename)
         if chunks['total_chunks'] == 0:
@@ -664,6 +680,7 @@ class KnowledgeService:
         return chunks
 
     async def handle_get_source_file(self, user_id: str, filename: str, db: AsyncSession) -> KnowledgeSourceDocument:
+        require_enabled("knowledge")
         source_doc = await get_knowledge_document_service().get_source_by_filename(db, user_id, filename)
         if not source_doc:
             raise HTTPException(status_code=404, detail=f"源文件 {filename} 不存在")
@@ -675,6 +692,7 @@ class KnowledgeService:
         这样前端可以一次请求拿到所有图片，然后根据 chunk 中的 image_paths 按需渲染，
         避免了每个图片单独发 HTTP 请求的性能开销（尤其适合移动端或图片较多的场景）。
         """
+        require_enabled("knowledge")
         from app.skills.authorization import live_checks_enabled
         if db is not None:
             from app.services.sql_media import batch_images

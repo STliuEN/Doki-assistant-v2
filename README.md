@@ -1,7 +1,7 @@
 <h1 align="center">Doki Assistant</h1>
 
-<p align="center"><strong>个人 AI 助手与知识工作台</strong></p>
-<p align="center">整理资料，记录想法，让对话连接你的知识与工具。</p>
+<p align="center"><strong>可配置的个人 AI 工作台</strong></p>
+<p align="center">按自己的工作习惯安排对话、翻译和工具。</p>
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-15803d?style=flat-square" alt="License: MIT"></a>
@@ -19,7 +19,7 @@
 
 ---
 
-Doki Assistant 是面向个人使用的 AI Agent 工作台。它把文档检索、笔记、记忆和工具调用放在同一个工作空间，让日常积累的资料能够参与对话，也让对话中的想法继续沉淀为笔记。
+Doki Assistant 是面向个人创作者的 AI 工作台。每个账户可以在「系统设置 → 我的工作台」保存一套配置，选择首页、调整导航和工具权限。默认进入 AI 对话。你也可以把翻译设为首页，停用笔记和内置检索，使用术语表翻译文本、预览并下载译文。
 
 你可以接入任意 OpenAI-compatible 模型服务（含本地按需唤醒网关、vLLM、LM Studio）、Ollama 或阿里云百炼；对话、视觉与向量嵌入均支持按需切换，通过标准 Skill 包与 MCP 插槽扩展助手能力。
 
@@ -42,13 +42,14 @@ Doki Assistant 是面向个人使用的 AI Agent 工作台。它把文档检索�
 
 | 能力 | 你可以做什么 |
 | --- | --- |
+| **我的工作台** | 选择首页和默认模型，调整模块顺序、显示与启用状态，设置工作台提示词和工具确认策略。 |
+| **翻译** | 使用术语表逐句或整篇翻译，流式预览后复制、下载 TXT，或在启用笔记时主动保存双语内容。 |
 | **AI 对话** | 选择模型与回答风格，调整上下文策略，查看流式回答并继续历史会话。 |
-| **个人知识库** | 导入 PDF、Word、PPT、Markdown 和文本，结合语义检索与关键词检索查找资料。 |
-| **笔记写作** | 编辑富文本和 Markdown 内容，管理分类、标签与置顶笔记，使用 AI 辅助整理。 |
+| **可选知识库** | 导入 PDF、Word、PPT、Markdown 和文本，结合语义检索与关键词检索查找资料。 |
+| **可选笔记** | 编辑富文本和 Markdown 内容，管理分类、标签与置顶笔记，使用 AI 辅助整理。 |
 | **记忆中心** | 管理复习、待办、提醒、长期记忆和备忘，让助手围绕已有信息协助工作。 |
 | **Skill 与 MCP** | 导入和管理标准 Skill 包，通过 `stdio` MCP 插槽在授权与确认机制下调用本地工具或按需唤醒本地模型网关。 |
 | **可拔插模型层** | 统一支持 `OPENAI_COMPATIBLE`、`OLLAMA` 与 `ALIYUN`，独立配置对话、多模态视觉、Embedding 和本地重排模型。 |
-| **实时翻译** | 通过对话式界面获取流式翻译结果。 |
 | **工作空间** | 按用户管理会话、知识、笔记和记忆，支持中英文界面与明暗主题。 |
 
 ## 开始使用
@@ -62,7 +63,7 @@ uv sync --project backend --extra dev
 npm --prefix front ci
 ```
 
-接着按 [本地开发指南](docs/development.md) 配置并启动服务。已运行的本地工作区可访问：
+接着按 [本地开发指南](docs/development.md) 核对 Doki 专用数据库、备份并升级至 `20261216_0012_workbench`，再启动服务。已运行的本地工作区可访问：
 
 | 入口 | 地址 |
 | --- | --- |
@@ -95,6 +96,9 @@ docs/             使用、开发、模型接入与架构文档
 
 | 文档 | 内容 |
 | --- | --- |
+| [工作台指南](docs/workbench.md) | 配置首页、独立翻译、可选笔记和检索、固定步骤与事件 |
+| [产品方向](docs/product-direction-workbench.md) | 工作台、云部署与音乐制作路线 |
+| [Docker 部署准备清单](docs/docker-readiness.md) | Linux 依赖、容器角色、持久化与后续部署验收 |
 | [仓库规则](AGENTS.md) | 分工、分支与 PR 机制、远端白名单与标准流程 |
 | [协作流程](docs/CONTRIBUTING.md) | 新人上手、分支操作、提交规范与 PR 自查 |
 | [本地开发](docs/development.md) | 环境准备、启动方式与开发检查 |

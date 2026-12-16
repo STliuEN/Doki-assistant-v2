@@ -201,12 +201,18 @@ class GuardedTool(BaseTool):
 
     async def _arun(self, *args, **kwargs) -> str:
         from app.skills.authorization import execution_authority, live_checks_enabled
+
         if live_checks_enabled():
             async with execution_authority(tool_id=None if self.source == "skill_resource" else self.tool_id):
                 return await self._arun_authorized(*args, **kwargs)
         return await self._arun_authorized(*args, **kwargs)
 
     async def _arun_authorized(self, *args, **kwargs) -> str:
+        from app.core.workbench import current_workbench, needs_confirmation
+
+        confirmation = needs_confirmation(self)
+        if not current_workbench().permits(self.tool_id, source=self.source, confirmation=confirmation):
+            return "工作台已停用该工具，未执行。"
         # 去掉 LangChain 注入、内层工具不认识的参数。
         for key in _INJECTED_KEYS:
             kwargs.pop(key, None)
@@ -232,7 +238,7 @@ class GuardedTool(BaseTool):
                 return "已达到本轮工具调用预算，未执行该工具。请缩小任务范围后重试。"
 
         # 2) 高风险确认：未确认则暂存并阻断本次执行。
-        if self.requires_confirmation and not get_confirmed_action_from_context():
+        if confirmation and not get_confirmed_action_from_context():
             user_id = get_current_user_id_from_context()
             if not user_id:
                 return "错误: 无法确定用户身份"

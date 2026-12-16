@@ -30,7 +30,7 @@ export default function Register() {
         confirm_password: form.confirmPassword,
       })
       login(res.token, res.user)
-      navigate('/notes')
+      navigate('/', { replace: true })
     } catch (err: unknown) {
       setError(authErrorMessage(err, '注册失败，请重试'))
     } finally {

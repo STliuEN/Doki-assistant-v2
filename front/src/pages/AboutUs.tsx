@@ -27,7 +27,7 @@ export default function AboutUs() {
         <div>
           <h3 className="text-sm font-medium text-[var(--color-text)] mb-3">{t('about.features')}</h3>
           <ul className="space-y-2">
-            {['agent', 'skillsTools', 'rag', 'translate', 'notesReview'].map((key) => (
+            {['agent', 'translate', 'skillsTools', 'notesReview', 'rag'].map((key) => (
               <li key={key} className="flex items-center gap-2 text-sm text-[var(--color-text-secondary)]">
                 <span className="w-1.5 h-1.5 rounded-full bg-[var(--color-accent)]" />
                 {t(`about.featureList.${key}`)}

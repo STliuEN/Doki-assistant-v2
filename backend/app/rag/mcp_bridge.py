@@ -10,7 +10,8 @@ _UUID_PATTERN = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-
 
 
 def doki_rag_mcp_enabled() -> bool:
-    return os.getenv("DOKI_RAG_MCP_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}
+    enabled = os.getenv("DOKI_RAG_MCP_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}
+    return enabled and bool(os.getenv("DOKI_RAG_MCP_PROJECT_DIR", "").strip())
 
 
 def _child_environment(owner_id: str) -> dict[str, str]:

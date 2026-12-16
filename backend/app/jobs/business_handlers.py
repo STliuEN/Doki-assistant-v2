@@ -8,6 +8,7 @@ import json
 import httpx
 from sqlalchemy import select
 
+from app.core.workbench import read_workbench
 from app.db.business_authority import BusinessWriteError, bind_e5_user_scope, canonical_uuid
 from app.db.business_owner import business_owner_filter, business_owner_matches
 from app.db.uow import SqlUnitOfWork
@@ -31,7 +32,19 @@ def business_handlers(factory, *, projector=None, tagger=None) -> JobHandlerRegi
         if await context.cancellation_requested():
             raise JobHandlerError('cancel_requested', 'Projection cancelled')
         async with factory() as session:
-            await bind_e5_user_scope(session, owner)
+            state = await bind_e5_user_scope(session, owner)
+            if not (await read_workbench(session, owner)).allows_job(context.job_type):
+                if state is not None and state.status == "building" and state.job_id == context.job_id:
+                    from app.rag.projection.service import current_job, lock_owner
+
+                    await lock_owner(session, owner)
+                    await current_job(session, owner, context)
+                    await session.refresh(state, with_for_update=True)
+                    if state.status == "building" and state.job_id == context.job_id:
+                        state.status = "failed"
+                        state.error_code = "module_disabled"
+                        await session.commit()
+                return {"schema_version": 1, "skipped": True}
             if projector is not None:
                 return await projector(session, context.job_type, payload, context)
             elif context.job_type == 'e4.note.project':
@@ -60,8 +73,11 @@ def business_handlers(factory, *, projector=None, tagger=None) -> JobHandlerRegi
             await bind_e5_user_scope(session, owner)
             from app.db.business_authority import E5_RAG_ENABLED
 
+            policy = await read_workbench(session, owner)
+            if not policy.enabled("notes"):
+                return {"schema_version": 1, "skipped": True}
             state = session.info.get("e5_rag_state")
-            if E5_RAG_ENABLED and state is not None and state.status == "building":
+            if policy.enabled("knowledge") and E5_RAG_ENABLED and state is not None and state.status == "building":
                 raise JobHandlerError(
                     "rag_rebuild_in_progress",
                     "Note enrichment is paused while the owner RAG snapshot is rebuilding",
@@ -131,6 +147,9 @@ def business_handlers(factory, *, projector=None, tagger=None) -> JobHandlerRegi
             note = await session.scalar(select(Note).where(Note.id == identifier, business_owner_filter(Note, owner)).with_for_update())
             if note is None or note.content != original_content or note.tags != original_tags or note.category != original_category:
                 return {'schema_version': 1, 'skipped': True}
+            policy = await read_workbench(session, owner)
+            if not policy.enabled("notes"):
+                return {"schema_version": 1, "skipped": True}
             note.tags, note.category = tags, category
             existing = await session.scalar(
                 select(MemoryItem.id).where(
@@ -140,7 +159,7 @@ def business_handlers(factory, *, projector=None, tagger=None) -> JobHandlerRegi
                     MemoryItem.type == "review",
                 )
             )
-            if existing is None:
+            if existing is None and policy.enabled("memory"):
                 from app.services.memory_service import memory_service
                 await memory_service.create_review_for_note(session, owner, identifier, note.title, (note.content or '')[:200])
             await session.flush()

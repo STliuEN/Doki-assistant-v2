@@ -9,6 +9,7 @@ from xml.etree import ElementTree
 
 from sqlalchemy import select
 
+from app.core.workbench import read_workbench
 from app.db.business_owner import business_owner_filter
 from app.models.knowledge_document import KnowledgeSourceDocument
 from app.models.note import Note
@@ -34,6 +35,9 @@ class Source:
 
 
 async def read_sources(session, owner: str) -> list[Source]:
+    policy = await read_workbench(session, owner)
+    if not policy.enabled("knowledge"):
+        raise ProjectionUnavailable("module_disabled")
     sources = []
     for row in (await session.scalars(select(KnowledgeSourceDocument).where(business_owner_filter(KnowledgeSourceDocument, owner)))).all():
         if row.status == "excluded":
@@ -43,6 +47,8 @@ async def read_sources(session, owner: str) -> list[Source]:
         if row.artifact_digest and hashlib.sha256(row.content_blob).hexdigest() != row.artifact_digest:
             raise ProjectionUnavailable("source_digest_mismatch")
         sources.append(Source(row.canonical_id, "knowledge", row.original_filename, row.content_blob, row.file_ext.lower().lstrip(".")))
+    if not policy.enabled("notes"):
+        return sorted(sources, key=lambda source: (source.kind, source.id))
     for row in (await session.scalars(select(Note).where(business_owner_filter(Note, owner)))).all():
         if not row.canonical_id or row.canonical_user_id != owner:
             raise ProjectionUnavailable("source_identity_invalid")

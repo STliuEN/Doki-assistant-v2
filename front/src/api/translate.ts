@@ -1,14 +1,9 @@
 import { authFetch } from './client'
 import { endpoints } from './endpoints'
+import type { components } from '../types/openapi.generated'
 
-export interface DialogueTranslatePayload {
-  language_a: string
-  language_b: string
-  text: string
-  model_config_id?: string
-  custom_instruction?: string
-  fast_mode?: boolean
-}
+type TranslationRequest = components['schemas']['DialogueTranslateRequest']
+export type DialogueTranslatePayload = Omit<TranslationRequest, 'event'>
 
 export interface DialogueTranslateCallbacks {
   onChunk: (content: string) => void
@@ -17,8 +12,6 @@ export interface DialogueTranslateCallbacks {
 }
 
 export const translateApi = {
-  dialogueStream: endpoints.dialogueTranslateStream,
-
   streamDialogue: async (
     payload: DialogueTranslatePayload,
     callbacks: DialogueTranslateCallbacks,
@@ -27,7 +20,7 @@ export const translateApi = {
     const response = await authFetch(endpoints.dialogueTranslateStream, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
+      body: JSON.stringify({ ...payload, event: 'translation.requested' } satisfies TranslationRequest),
       signal,
     })
 
@@ -39,33 +32,43 @@ export const translateApi = {
     const decoder = new TextDecoder()
     let buffer = ''
 
-    while (true) {
-      const { done, value } = await reader.read()
-      if (done) break
+    try {
+      while (true) {
+        const { done, value } = await reader.read()
+        if (done) break
 
-      buffer += decoder.decode(value, { stream: true })
-      const lines = buffer.split('\n')
-      buffer = lines.pop() || ''
+        buffer += decoder.decode(value, { stream: true })
+        const lines = buffer.split('\n')
+        buffer = lines.pop() || ''
 
-      for (const line of lines) {
-        if (!line.startsWith('data: ')) continue
-        let data: { type?: string; content?: string }
-        try {
-          data = JSON.parse(line.slice(6)) as { type?: string; content?: string }
-        } catch {
-          continue
-        }
-        if (data.type === 'response' && data.content) {
-          callbacks.onChunk(data.content)
-        }
-        if (data.type === 'error') {
-          const message = data.content || '翻译失败'
-          callbacks.onError?.(message)
-          throw new Error(message)
+        for (const line of lines) {
+          if (!line.startsWith('data: ')) continue
+          let data: { type?: string; content?: string; event?: string }
+          try {
+            data = JSON.parse(line.slice(6))
+          } catch {
+            throw new Error('翻译数据格式错误')
+          }
+          if (data.type === 'done') {
+            if (data.event !== 'translation.completed') throw new Error('翻译结束事件无效')
+            callbacks.onDone?.()
+            return
+          }
+          if (data.type === 'response' && data.content) {
+            callbacks.onChunk(data.content)
+          }
+          if (data.type === 'error') {
+            const message = data.content || '翻译失败'
+            callbacks.onError?.(message)
+            throw new Error(message)
+          }
         }
       }
-    }
 
-    callbacks.onDone?.()
+      throw new Error('翻译连接中断，结果不完整')
+    } finally {
+      await reader.cancel().catch(() => {})
+      reader.releaseLock()
+    }
   },
 }

@@ -57,7 +57,7 @@ from app.jobs.e4_runtime import build_e4_runner
 from app.core.business_boundary import BusinessBoundaryMiddleware
 from app.router.job_router import job_router
 from app.jobs.runner import configure_default_runner
-from app.router.chat import chat_router
+from app.router.chat import chat_router, prompt_router
 from app.router.health import health_router
 from app.router.knowledge_router import knowledge_router
 from app.router.rag_router import rag_router
@@ -70,6 +70,7 @@ from app.router.skill_router import skill_router
 from app.router.tool_router import tool_router
 from app.router.translate import translate_router
 from app.router.user import user_router
+from app.router.workbench import module_guard, workbench_router
 from app.schemas.api import ApiResponse
 from app.services.database_session_manager import init_database_session_manager
 from app.skills.storage import validate_skill_storage_configuration
@@ -144,7 +145,7 @@ async def lifespan(_app: FastAPI):
         logger.warning("Redis unavailable; continuing with SQL core mode: %s", exc)
 
     await init_manager.start()
-    logger.info("部分资源正在初始化（模型加载、ChromaDB初始化等将在后台继续加载）")
+    logger.info("初始化默认模型和笔记服务，检索资源按需加载")
 
     try:
         from app.agent.mcp.registry import mcp_tool_registry
@@ -241,19 +242,21 @@ async def add_process_time_header(request: Request, call_next):
     return response
 
 # 集成API路由
-app.include_router(chat_router)
-app.include_router(knowledge_router)
-app.include_router(rag_router)
+app.include_router(workbench_router)
+app.include_router(prompt_router)
+app.include_router(chat_router, dependencies=[module_guard("chat")])
+app.include_router(knowledge_router, dependencies=[module_guard("knowledge")])
+app.include_router(rag_router, dependencies=[module_guard("knowledge")])
 app.include_router(health_router, responses=JSON_ENVELOPE_RESPONSES)
 app.include_router(user_router, responses=JSON_ENVELOPE_RESPONSES)
-app.include_router(note_router)
-app.include_router(note_template_router, responses=JSON_ENVELOPE_RESPONSES)
-app.include_router(memory_router, responses=JSON_ENVELOPE_RESPONSES)
-app.include_router(mcp_router, responses=JSON_ENVELOPE_RESPONSES)
-app.include_router(skill_router, responses=JSON_ENVELOPE_RESPONSES)
-app.include_router(tool_router, responses=JSON_ENVELOPE_RESPONSES)
+app.include_router(note_router, dependencies=[module_guard("notes")])
+app.include_router(note_template_router, dependencies=[module_guard("notes")], responses=JSON_ENVELOPE_RESPONSES)
+app.include_router(memory_router, dependencies=[module_guard("memory")], responses=JSON_ENVELOPE_RESPONSES)
+app.include_router(mcp_router, dependencies=[module_guard("tools")], responses=JSON_ENVELOPE_RESPONSES)
+app.include_router(skill_router, dependencies=[module_guard("skills")], responses=JSON_ENVELOPE_RESPONSES)
+app.include_router(tool_router, dependencies=[module_guard("tools")], responses=JSON_ENVELOPE_RESPONSES)
 app.include_router(model_config_router, responses=JSON_ENVELOPE_RESPONSES)
-app.include_router(translate_router)
+app.include_router(translate_router, dependencies=[module_guard("translate")])
 
 
 

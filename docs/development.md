@@ -20,12 +20,30 @@ uv sync --project backend --extra dev
 npm --prefix front ci
 ```
 
+如果 Python 3.12 已由 uv 安装，仓库的 `only-system` 设置可能导致找不到解释器。可在当前 PowerShell 会话中设置 `$env:UV_PYTHON_PREFERENCE = 'managed'`，再运行安装命令。运行后端测试和代码检查前可设置 `$env:UV_EXTRA = 'dev'` 以保留开发依赖。
+
 ## 2. 配置文件准备
 
 1. **环境变量**：参考 [`backend/.env.example`](../backend/.env.example) 准备 `backend/.env`（已有时保留其中的密钥与数据库连接）。严禁将 `.env`、密钥或模型 API Key 提交进 Git。
 2. **模型与 MCP**：按 [模型接入与 MCP 指南](models-and-mcp.md) 配置 `LLM_TYPE`、`EMBED_MODEL_TYPE` 及可选的 `backend/app/config/mcp.local.yaml`。
 
 ## 3. 启动本地开发环境
+
+### 首次建库或升级工作台
+
+当前代码要求数据库版本为 `20261216_0012_workbench`。[迁移 0012](../backend/alembic/versions/20261216_0012_workbench.py) 新增按用户保存偏好的 `user_workbenches` 表。启动器不会自动升级数据库。
+
+对空库或已经由 Alembic 管理的旧库，先启动并核对 **Doki 专用 MySQL 实例** 与 `backend/.env` 中的目标，停止同库旧服务并备份已有数据。确认当前会话未设置 `ENV=test` 后，在仓库根目录执行以下命令。已有业务表但没有版本记录的数据库需要先核对表结构和迁移历史。
+
+```powershell
+Push-Location backend
+uv run --frozen alembic current
+uv run --frozen alembic upgrade head
+uv run --frozen alembic current
+Pop-Location
+```
+
+确认版本已到达上述唯一 head 后再启动应用。登录后前往「系统设置 → 我的工作台」，按照[独立翻译示例](workbench.md)验证保存和重新登录。需要规划 Linux 容器环境时参阅 [Docker 部署准备清单](docker-readiness.md)。
 
 ### 方式一：单终端一键启动（推荐）
 
@@ -37,14 +55,14 @@ npm --prefix front ci
 
 # 常用组合开关
 .\scripts\dev.ps1 --reload --open          # 后端热重载 + 就绪后自动打开浏览器
-.\scripts\dev.ps1 --runner                 # 同时开启后台 SQL 任务消费者
+.\scripts\dev.ps1 --runner                 # 仅设置 E4_RUNNER_ENABLED，需已配置专用 E4 环境
 .\scripts\dev.ps1 --no-gateway             # 跳过本地模型网关
 .\scripts\dev.ps1 --no-front               # 仅启动后端
 ```
 
 > 若使用本地按需唤醒网关，在 `backend/.env` 中配置 `DOKI_LOCAL_GATEWAY_CMD`（见 [`backend/.env.example`](../backend/.env.example)），`.\scripts\dev.ps1` 会自动检测端口并纳入统一生命周期管理。
 >
-> **首次初始化数据库**：若 `doki-mysql` 为空库，启动前先在 `backend/` 目录执行一次 `uv run --frozen alembic upgrade head`。
+> 普通 MySQL 直连下 `--runner` 不会启动独立 Worker。现有 [E4 runner](../backend/app/jobs/e4_runtime.py) 需要专用环境及数据库指纹校验。请勿为消费任务直接打开迁移模式。
 
 ### 方式二：手动分终端启动（备用）
 
@@ -58,7 +76,7 @@ npm --prefix front ci
    docker start doki-mysql
    ```
 
-   （全新数据库首次建表请在 `backend/` 下执行 `uv run --frozen alembic upgrade head`。）
+   首次部署或升级请先按本节开头的步骤检查并迁移数据库。
 
 2. **按需启动模型服务**：
    - 使用 `OPENAI_COMPATIBLE` 本地按需唤醒网关时，先启动本地网关（默认监听 `127.0.0.1:8088`，闲置不占显存与模型内存）。
@@ -71,8 +89,6 @@ npm --prefix front ci
 
 ```powershell
 Push-Location backend
-# 如需启用后台 SQL 任务消费者（文档索引等排队任务），取消下一行注释：
-# $env:E4_RUNNER_ENABLED = 'true'
 uv run --frozen uvicorn main:app --host 127.0.0.1 --port 18000
 Pop-Location
 ```

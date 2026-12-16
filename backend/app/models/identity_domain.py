@@ -105,6 +105,13 @@ class UserProfile(Base):
     updated_at = Column(UTC_DATETIME, nullable=False, server_default=func.now(), onupdate=func.now())
 
 
+class UserWorkbench(Base):
+    __tablename__ = "user_workbenches"
+
+    user_id = Column(UUID_TYPE, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    settings = Column(JSON, nullable=False)
+
+
 class RefreshToken(Base):
     __tablename__ = "refresh_tokens"
     __table_args__ = (

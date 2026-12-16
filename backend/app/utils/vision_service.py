@@ -39,11 +39,8 @@ class VisionService:
     def _get_model(self):
         if self._model is not None:
             return self._model
-        model = init_manager.vision_model
-        if model is None:
-            raise RuntimeError("视觉模型尚未初始化完成，请稍后重试")
-        self._model = model
-        return model
+        self._model = init_manager.get_vision()
+        return self._model
 
     def _is_ollama(self) -> bool:
         """检测当前使用的模型是否为 Ollama 本地部署模型"""

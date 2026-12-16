@@ -11,7 +11,7 @@ from app.db import db_config, e4_guard
 from app.models.chat_history import ChatMessage, ChatSession
 from app.models.e4_migration import E4MigrationBatch, E4MigrationEntity, MediaAsset
 from app.models.embedding_config import UserEmbeddingConfig
-from app.models.identity_domain import AuthSession, MigrationMap, RefreshToken, Role, RoleBinding, TokenRevocation, User
+from app.models.identity_domain import AuthSession, MigrationMap, RefreshToken, Role, RoleBinding, TokenRevocation, User, UserWorkbench
 from app.models.job_domain import AuditEvent, Job, JobAttempt
 from app.models.knowledge_document import KnowledgeSourceDocument
 from app.models.memory_item import MemoryItem
@@ -104,7 +104,25 @@ def test_required_revision_matches_the_alembic_head() -> None:
 
     e4_revision = runpy.run_path(str(BACKEND_ROOT / "alembic" / "versions" / "20260905_0008_e4_business_shadow.py"))
     assert e4_revision["down_revision"] == db_config.E3_DATABASE_SCHEMA_REVISION
-    assert e4_revision["revision"] == db_config.DATABASE_SCHEMA_REVISION
+    assert e4_revision["revision"] == db_config.E4_DATABASE_SCHEMA_REVISION
+
+
+def test_workbench_is_the_only_head_and_has_one_row_per_owner(monkeypatch):
+    from alembic.script import ScriptDirectory
+
+    from app.db.schema_revision import E8_DATABASE_SCHEMA_REVISION
+
+    directory = ScriptDirectory(str(BACKEND_ROOT / "alembic"))
+    assert directory.get_heads() == [db_config.DATABASE_SCHEMA_REVISION]
+    head = directory.get_revision(db_config.DATABASE_SCHEMA_REVISION)
+    assert head.down_revision == E8_DATABASE_SCHEMA_REVISION
+    created = {}
+    monkeypatch.setattr(head.module.op, "create_table", lambda name, *cols: created.update({name: cols}))
+    head.module.upgrade()
+    columns = created[UserWorkbench.__tablename__]
+    assert [col.name for col in columns] == list(UserWorkbench.__table__.columns.keys()) == ["user_id", "settings"]
+    assert columns[0].primary_key and not columns[1].nullable
+    assert [(fk.target_fullname, fk.ondelete) for fk in columns[0].foreign_keys] == [("users.id", "CASCADE")]
 
 
 def test_baseline_unique_constraints_match_original_models() -> None:

@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.e4_process_environment import E4_PROCESS_ENVIRONMENT
 from app.core.logger_handler import logger
+from app.core.workbench import current_workbench, read_workbench, require_enabled
 from app.db.business_authority import mutate_rows
 from app.db.business_owner import business_owner_filter
 from app.db.transaction_context import persist_service_write
@@ -36,6 +37,7 @@ async def ensure_note_service(manager=None):
 
         manager = init_manager
 
+    require_enabled("notes")
     if E4_PROCESS_ENVIRONMENT.get("E4_MIGRATION_ENABLED"):
         if manager.note_service is None:
             manager.note_service = NoteService()
@@ -55,9 +57,21 @@ async def ensure_note_service(manager=None):
     if manager.note_service_error or manager.note_service is None:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Note service is unavailable; Chroma projection is degraded",
+            detail="Note service is unavailable",
         )
     return manager.note_service
+
+
+async def current_note_hits(db: AsyncSession, user_id: str, docs: list[Document]) -> dict[str, Note]:
+    """Validate legacy vector hits against current SQL before exposing text."""
+    if not current_workbench().enabled("notes"):
+        return {}
+    ids = {doc.metadata.get("note_id") for doc in docs} - {None, ""}
+    if not ids:
+        return {}
+    rows = await db.scalars(select(Note).where(Note.id.in_(ids), business_owner_filter(Note, user_id)))
+    return {row.id: row for row in rows}
+
 
 class NoteService:
     """
@@ -69,23 +83,8 @@ class NoteService:
     - 异步自动标签生成（LLM 后台任务）
     """
 
-    def __init__(self, embed_model=None):
-        """
-        初始化 ChromaDB 笔记集合。复用现有 persist_directory 但使用独立 collection。
-        :param embed_model: 嵌入模型实例（后台初始化完成后传入）
-        """
-        # Chroma initialization is owned by VectorStoreService so every
-        # projection failure is quarantined and reported through one health
-        # contract. Keep the argument for the background-init API.
-        from app.rag.vector_store import VectorStoreService
-
-        self._notes_store = None if E4_PROCESS_ENVIRONMENT.get("E4_MIGRATION_ENABLED") or E8_ENABLED else VectorStoreService()._notes_store
-
-    @property
-    def notes_store(self):
-        return self._notes_store
-
     async def _get_user_notes_store(self, db: AsyncSession, user_id: str):
+        require_enabled("knowledge")
         if E8_ENABLED:
             raise RuntimeError("Legacy Chroma note access is disabled in E8; use SQL projection query")
         from app.rag.vector_store import VectorStoreService
@@ -133,6 +132,7 @@ class NoteService:
         3. 立即返回笔记 ID
         4. 若用户未提供 tags/category，后台异步任务自动生成
         """
+        require_enabled("notes")
         note_id = str(uuid.uuid4())
         note = Note(
             id=note_id,
@@ -151,10 +151,11 @@ class NoteService:
                 return
             # Chroma and the LLM review are derived projections. They must not
             # run until the note transaction is durable.
-            try:
-                await self._add_note_vector(db, user_id, note_id, payload.title, payload.content)
-            except Exception as exc:
-                logger.error(f"笔记向量化失败 note_id={note_id}: {exc}")
+            if current_workbench().enabled("knowledge"):
+                try:
+                    await self._add_note_vector(db, user_id, note_id, payload.title, payload.content)
+                except Exception as exc:
+                    logger.error(f"笔记向量化失败 note_id={note_id}: {exc}")
             if not E5_RAG_ENABLED and not user_provided_meta:
                 asyncio.create_task(self._auto_tag_and_review(note_id, user_id, payload.content))
 
@@ -169,6 +170,7 @@ class NoteService:
         1. 更新 MySQL 中的 title/content/category/tags
         2. 如果 content 变更，删除旧向量并写入新向量
         """
+        require_enabled("notes")
         stmt = select(Note).where(Note.id == note_id, business_owner_filter(Note, user_id))
         result = await db.execute(stmt)
         note = result.scalar_one_or_none()
@@ -189,7 +191,7 @@ class NoteService:
             note.is_pinned = payload.is_pinned
 
         after_commit = None
-        if content_changed:
+        if content_changed and current_workbench().enabled("knowledge"):
             async def project_after_commit() -> None:
                 if E5_RAG_ENABLED or E8_ENABLED:
                     return
@@ -213,6 +215,7 @@ class NoteService:
         1. 删除 MySQL 中的笔记和对应复习记忆事项
         2. 删除 ChromaDB 中的向量
         """
+        require_enabled("notes")
         stmt = select(Note).where(Note.id == note_id, business_owner_filter(Note, user_id))
         result = await db.execute(stmt)
         note = result.scalar_one_or_none()
@@ -223,7 +226,7 @@ class NoteService:
         await db.delete(note)
 
         async def delete_vector_after_commit() -> None:
-            if E5_RAG_ENABLED or E8_ENABLED:
+            if E5_RAG_ENABLED or E8_ENABLED or not current_workbench().enabled("knowledge"):
                 return
             try:
                 await self._delete_note_vector(db, user_id, note_id)
@@ -238,6 +241,7 @@ class NoteService:
         """
         根据笔记 ID 和用户 ID 获取笔记详情。
         """
+        require_enabled("notes")
         stmt = select(Note).where(Note.id == note_id, business_owner_filter(Note, user_id))
         result = await db.execute(stmt)
         note = result.scalar_one_or_none()
@@ -258,6 +262,7 @@ class NoteService:
         """
         分页查询笔记列表，支持按分类筛选和排序。tag 筛选为内存过滤。
         """
+        require_enabled("notes")
         conditions = [business_owner_filter(Note, user_id)]
         if category:
             conditions.append(Note.category == category)
@@ -302,6 +307,15 @@ class NoteService:
         语义搜索笔记：ChromaDB 向量检索 → MySQL 回填完整数据。
         只搜索当前用户的笔记（通过 metadata filter）。
         """
+        require_enabled("notes")
+        if not current_workbench().enabled("knowledge"):
+            matches = await db.scalars(
+                select(Note).where(
+                    business_owner_filter(Note, user_id),
+                    Note.title.contains(query, autoescape=True) | Note.content.contains(query, autoescape=True),
+                ).order_by(Note.updated_at.desc(), Note.id).limit(top_k)
+            )
+            return [self._doc_to_response(note) for note in matches]
         if E5_RAG_ENABLED or E8_ENABLED:
             from app.rag.projection.query import query_user
 
@@ -365,6 +379,9 @@ class NoteService:
         2. 合并结果并使用 reorder_service 重排序
         3. 标注来源（note / knowledge_base）
         """
+        require_enabled("notes")
+        if not current_workbench().enabled("knowledge"):
+            return []
         note = await self.get_note(db, note_id, user_id)
         if not note:
             return []
@@ -397,15 +414,17 @@ class NoteService:
                 note.content,
                 k=top_k + 1,  # 多取一个，排除自身
             )
+            rows = await current_note_hits(db, user_id, [doc for doc, _ in note_docs])
             for doc, score in note_docs:
                 meta_note_id = doc.metadata.get("note_id", "")
-                if meta_note_id == note_id:
+                row = rows.get(meta_note_id)
+                if meta_note_id == note_id or row is None or row.content != doc.page_content:
                     continue
                 related_items.append({
                     "id": meta_note_id,
-                    "title": doc.metadata.get("title", "无标题"),
-                    "content_preview": doc.page_content[:150],
-                    "content": doc.page_content,
+                    "title": row.title,
+                    "content_preview": row.content[:150],
+                    "content": row.content,
                     "similarity": round(score, 4),
                     "source": "note",
                 })
@@ -478,6 +497,9 @@ class NoteService:
             # 惰性导入避免模块级循环依赖
             from app.core.background_init import init_manager
             from app.db.db_config import AsyncSessionLocal
+            async with AsyncSessionLocal() as session:
+                if not (await read_workbench(session, user_id)).enabled("notes"):
+                    return
             chat_model = init_manager.chat_model
 
             response = await chat_model.ainvoke([HumanMessage(content=prompt)])
@@ -495,6 +517,9 @@ class NoteService:
 
             # 写入 MySQL
             async with AsyncSessionLocal() as session:
+                policy = await read_workbench(session, user_id)
+                if not policy.enabled("notes"):
+                    return
                 stmt = (
                     update(Note)
                     .where(Note.id == note_id, business_owner_filter(Note, user_id))
@@ -503,7 +528,7 @@ class NoteService:
                 await session.execute(stmt)
 
                 note = await session.get(Note, note_id)
-                if note:
+                if note and policy.enabled("memory"):
                     await memory_service.create_review_for_note(
                         session,
                         user_id,
@@ -528,6 +553,7 @@ class NoteService:
         Returns:
             {"completion": "续写文本", "success": true/false}
         """
+        require_enabled("notes")
         try:
             from langchain_core.messages import HumanMessage
 
@@ -559,6 +585,7 @@ class NoteService:
         Yields:
             SSE 事件数据（字符串）
         """
+        require_enabled("notes")
         from langchain_core.messages import HumanMessage
 
         from app.core.background_init import init_manager
@@ -580,6 +607,7 @@ class NoteService:
         """
         获取用户的笔记分类统计 —— 动态查询所有存在的分类并计数。
         """
+        require_enabled("notes")
         stmt = select(Note.category, func.count(Note.id)).where(
             business_owner_filter(Note, user_id),
             Note.category.isnot(None),
@@ -609,6 +637,7 @@ class NoteService:
         删除某个分类及其下所有笔记。
         返回被删除的笔记数量。
         """
+        require_enabled("notes")
         stmt = select(Note).where(
             business_owner_filter(Note, user_id),
             Note.category == category,
@@ -624,6 +653,8 @@ class NoteService:
             await db.delete(note)
 
         async def delete_vectors_after_commit() -> None:
+            if E5_RAG_ENABLED or E8_ENABLED or not current_workbench().enabled("knowledge"):
+                return
             for nid in note_ids:
                 try:
                     await self._delete_note_vector(db, user_id, nid)
@@ -639,6 +670,7 @@ class NoteService:
         导出单篇笔记为 Markdown 文本。
         包含 frontmatter 格式的元数据（标题、标签、分类、日期）。
         """
+        require_enabled("notes")
         note = await self.get_note(db, note_id, user_id)
         if not note:
             return None
@@ -667,6 +699,7 @@ class NoteService:
         2. ChromaDB 逐个清理向量
         返回实际删除数量。
         """
+        require_enabled("notes")
         if not note_ids:
             return 0
 
@@ -684,6 +717,8 @@ class NoteService:
         await mutate_rows(db, Note, Note.id.in_(existing_ids), business_owner_filter(Note, user_id), remove=True)
 
         async def delete_vectors_after_commit() -> None:
+            if E5_RAG_ENABLED or E8_ENABLED or not current_workbench().enabled("knowledge"):
+                return
             for nid in existing_ids:
                 try:
                     await self._delete_note_vector(db, user_id, nid)
@@ -701,6 +736,7 @@ class NoteService:
         批量更新笔记分类。
         返回实际更新的数量。
         """
+        require_enabled("notes")
         if not note_ids:
             return 0
 
@@ -712,6 +748,7 @@ class NoteService:
         """
         批量导出笔记为 ZIP 压缩包（内含 .md 文件）。
         """
+        require_enabled("notes")
         buf = io.BytesIO()
         with zipfile.ZipFile(buf, 'w', zipfile.ZIP_DEFLATED) as zf:
             for nid in note_ids:
@@ -733,6 +770,7 @@ class NoteService:
         批量置顶/取消置顶笔记。
         返回实际更新的数量。
         """
+        require_enabled("notes")
         if not note_ids:
             return 0
 

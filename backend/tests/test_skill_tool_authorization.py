@@ -39,6 +39,9 @@ def _registry() -> SkillRegistry:
     fake_tools = {
         tool_id: SimpleNamespace(
             id=tool_id,
+            source="local",
+            risk_level="low",
+            requires_confirmation=False,
             enabled=True,
             available=True,
             visibility="public",

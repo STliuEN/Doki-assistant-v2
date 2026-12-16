@@ -69,10 +69,7 @@ class _LazyEmbedding(Embeddings):
 
     def _get_model(self):
         from app.core.background_init import init_manager
-        model = init_manager.embed_model
-        if model is None:
-            raise RuntimeError("嵌入模型尚未初始化完成，请稍后重试")
-        return model
+        return init_manager.get_embedding()
 
     def embed_documents(self, texts):
         return self._get_model().embed_documents(texts)
@@ -414,7 +411,10 @@ class VectorStoreService:
 
     async def reset_user_indexes(self, user_id: str, db=None):
         await self.get_user_rag_store(user_id, db=db, reset=True)
-        await self.get_user_notes_store(user_id, db=db, reset=True)
+        from app.core.workbench import current_workbench
+
+        if current_workbench().enabled("notes"):
+            await self.get_user_notes_store(user_id, db=db, reset=True)
 
     async def add_user_documents(self, user_id: str, documents: list[Document], db=None, ids: list[str] | None = None):
         store = await self.get_user_rag_store(user_id, db=db)
