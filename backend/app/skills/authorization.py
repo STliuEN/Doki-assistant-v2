@@ -133,6 +133,7 @@ async def execution_authority(*, tool_id=None, skill_id=None, resource_path=None
         get_current_session_id_from_context,
         get_current_user_id_from_context,
     )
+    from app.core.workbench import read_workbench, workbench_scope
     from app.db.db_config import AsyncSessionLocal
 
     owner = get_current_user_id_from_context()
@@ -148,9 +149,13 @@ async def execution_authority(*, tool_id=None, skill_id=None, resource_path=None
     async with AsyncSessionLocal() as db, db.begin():
         await validate_run(db, owner, binding["run_id"], session_id=get_current_session_id_from_context(),
                            tool_id=tool_id, skill_id=skill_id, resource_path=resource_path)
+        config = await read_workbench(db, owner)
+        if not config.permits(tool_id or "skill_read_resource"):
+            raise denied("The workbench no longer permits this tool")
         token = _AUTHORIZATION_SESSION.set(db)
         try:
-            yield db
+            with workbench_scope(owner, config):
+                yield db
         finally:
             _AUTHORIZATION_SESSION.reset(token)
 

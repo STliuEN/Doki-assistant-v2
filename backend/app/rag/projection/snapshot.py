@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
+from app.core.workbench import read_workbench
 from app.models.embedding_config import UserEmbeddingConfig
 from app.models.projection_domain import RagGeneration, RagGenerationHead
 from app.models.rag_runtime import RagArtifact, RagUserState
@@ -35,6 +36,10 @@ def reader_factory(session):
 
 async def read_snapshot(factory, owner: str) -> QuerySnapshot:
     async with factory() as db:
+        policy = await read_workbench(db, owner)
+        if not policy.enabled("knowledge"):
+            raise ProjectionUnavailable("module_disabled")
+        include_notes = policy.enabled("notes")
         state = await db.get(RagUserState, owner)
         if state is None or state.status != "ready":
             raise ProjectionUnavailable("rag_rebuild_in_progress", job_id=state.job_id if state else None)
@@ -45,14 +50,16 @@ async def read_snapshot(factory, owner: str) -> QuerySnapshot:
             raise ProjectionUnavailable("rag_config_invalid") from error
         sources = await read_sources(db, owner)
         manifest = source_manifest(sources)
-        if state.source_digest != digest(manifest):
+        if include_notes and state.source_digest != digest(manifest):
             raise ProjectionUnavailable("rag_source_changed")
         row = await db.scalar(select(UserEmbeddingConfig).where(UserEmbeddingConfig.canonical_user_id == owner))
         service = get_embedding_config_service()
         config = service.get_system_default(owner) if row is None else service._to_data(row)
         embedding = {name: getattr(config, name) for name in ("provider", "model_type", "model_name", "base_url")}
         artifacts = {}
-        for kind in ("knowledge", "notes"):
+        # A disabled module is outside this reader's data scope. A plain
+        # query preference for notes=False still validates both projections.
+        for kind in (("knowledge", "notes") if include_notes else ("knowledge",)):
             head = await db.scalar(select(RagGenerationHead).where(
                 RagGenerationHead.owner_scope_type == "user", RagGenerationHead.owner_scope_id == owner,
                 RagGenerationHead.index_kind == kind))
@@ -65,7 +72,12 @@ async def read_snapshot(factory, owner: str) -> QuerySnapshot:
                 raise ProjectionUnavailable("rag_generation_scope_mismatch")
             if artifact is None or artifact.cleanup_status != "retained" or not artifact.receipt:
                 raise ProjectionUnavailable("rag_artifact_missing")
-            if artifact.manifest_digest != state.source_digest or artifact.manifest != manifest:
+            if artifact.manifest_digest != state.source_digest or digest(artifact.manifest) != state.source_digest:
+                raise ProjectionUnavailable("rag_artifact_stale")
+            visible_manifest = artifact.manifest if include_notes else [
+                item for item in artifact.manifest if item["kind"] == "knowledge"
+            ]
+            if visible_manifest != manifest:
                 raise ProjectionUnavailable("rag_artifact_stale")
             if generation.config_json.get("index") != index.model_dump():
                 raise ProjectionUnavailable("rag_index_changed")

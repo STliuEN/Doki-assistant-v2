@@ -227,6 +227,13 @@ class JobRepository:
                 raise JobConflictError("idempotency key already exists with a different payload digest")
             return EnqueueResult(job=existing, created=False)
 
+        from app.core.workbench import read_workbench
+        from app.schemas.workbench import NOTE_JOBS, PROJECTION_JOBS
+
+        if owner_scope_type == "user" and job_type in (*NOTE_JOBS, *PROJECTION_JOBS):
+            if not (await read_workbench(self.session, owner_scope_id)).allows_job(job_type):
+                raise JobValidationError("Workbench module disabled")
+
         await self._check_backpressure(
             job_type=job_type,
             owner_scope_type=owner_scope_type,

@@ -95,6 +95,50 @@ def test_notes_false_still_checks_notes_health_and_owner(tmp_path, monkeypatch):
     asyncio.run(scenario())
 
 
+def test_disabling_retrieval_after_enqueue_releases_build_without_accessing_chroma(tmp_path, monkeypatch):
+    from app.schemas.workbench import WorkbenchConfig
+    from app.services.workbench import save_workbench
+
+    async def scenario():
+        async with e5_database(tmp_path / "db", monkeypatch) as factory:
+            async with factory.begin() as db:
+                db.add(note(tags=[], category="study"))
+            async with factory.begin() as db:
+                assert (await db.get(RagUserState, OWNER)).status == "building"
+                await save_workbench(db, OWNER, WorkbenchConfig(disabled=["knowledge"]))
+            store = adapter(tmp_path / "chroma")
+            consumer = await runner(factory, store)
+            assert await consumer.run_once()
+            async with factory() as db:
+                state = await db.get(RagUserState, OWNER)
+                assert state.status == "failed" and state.error_code == "module_disabled"
+                assert await db.scalar(select(RagGenerationHead)) is None
+
+    asyncio.run(scenario())
+
+
+def test_disabled_notes_are_excluded_even_when_the_query_requests_them(tmp_path, monkeypatch):
+    from app.schemas.workbench import WorkbenchConfig
+    from app.services.workbench import save_workbench
+
+    async def scenario():
+        async with e5_database(tmp_path / "db", monkeypatch) as factory:
+            store = adapter(tmp_path / "chroma")
+            await prepare(factory, store, monkeypatch)
+            for disabled in (["notes"], [], ["knowledge"]):
+                async with factory.begin() as db:
+                    await save_workbench(db, OWNER, WorkbenchConfig(disabled=disabled))
+                async with factory() as db:
+                    if "knowledge" in disabled:
+                        with pytest.raises(ProjectionUnavailable, match="module_disabled"):
+                            await module.query_user(db, OWNER, "private")
+                    else:
+                        result = await module.query_user(db, OWNER, "private", query_config_override={"notes": True, "rerank": False})
+                        assert bool(result.hits) == (not disabled)
+
+    asyncio.run(scenario())
+
+
 def test_query_filters_sources_for_vector_and_bm25(tmp_path, monkeypatch):
     async def scenario():
         async with e5_database(tmp_path / "db", monkeypatch) as factory:

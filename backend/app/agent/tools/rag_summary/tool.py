@@ -7,7 +7,8 @@ from app.agent.tool_context import (
     get_rag_retrieval_settings_from_context,
     get_thinking_callback_from_context,
 )
-from app.rag.mcp_bridge import doki_rag_mcp_enabled, search_via_doki_rag_mcp
+from app.core.workbench import current_workbench
+from app.rag.mcp_bridge import search_via_doki_rag_mcp
 from app.rag.rag_service import RagService
 
 E5_RAG_ENABLED = os.getenv("E5_RAG_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}
@@ -18,13 +19,16 @@ E8_ENABLED = os.getenv("E8_ENABLED", "false").strip().lower() in {"1", "true", "
 async def rag_summary_tool(query: str, user_id: str = None) -> str:
     """RAG 摘要工具"""
     authenticated_user_id = get_current_user_id_from_context()
-    if doki_rag_mcp_enabled():
+    config = current_workbench()
+    if not config.permits("rag_summary"):
+        return "工作台已停用检索工具。"
+    if config.local_retrieval:
         if not authenticated_user_id:
             return "错误: 缺少有效的认证上下文，请重新登录"
         if user_id and user_id != authenticated_user_id:
             return "错误: user_id 与当前认证用户不匹配"
         try:
-            result = await search_via_doki_rag_mcp(authenticated_user_id, query)
+            result = await search_via_doki_rag_mcp(authenticated_user_id, query, include_notes=config.enabled("notes"))
         except Exception:
             return "检索服务暂不可用，请稍后重试。"
         if result.get("status") == "degraded":
