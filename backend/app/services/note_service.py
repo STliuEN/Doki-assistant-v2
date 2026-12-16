@@ -7,6 +7,7 @@ import json
 import re
 import uuid
 import zipfile
+from importlib.util import find_spec
 
 from fastapi import HTTPException, status
 from langchain_core.documents import Document
@@ -20,6 +21,7 @@ from app.core.workbench import current_workbench, read_workbench, require_enable
 from app.db.business_authority import mutate_rows
 from app.db.business_owner import business_owner_filter
 from app.db.transaction_context import persist_service_write
+from app.jobs.note_queue import enqueue_enrichment
 from app.models.note import Note
 from app.schemas.models import NoteCreate, NoteResponse, NoteUpdate
 from app.schemas.sse import encode_sse
@@ -145,6 +147,7 @@ class NoteService:
         db.add(note)
         # 若用户已提供 tags/category，跳过自动标签生成
         user_provided_meta = payload.tags is not None or payload.category is not None
+        queued = None if user_provided_meta else await enqueue_enrichment(db, user_id, note_id)
 
         async def after_commit() -> None:
             if E5_RAG_ENABLED or E8_ENABLED:
@@ -156,7 +159,7 @@ class NoteService:
                     await self._add_note_vector(db, user_id, note_id, payload.title, payload.content)
                 except Exception as exc:
                     logger.error(f"笔记向量化失败 note_id={note_id}: {exc}")
-            if not E5_RAG_ENABLED and not user_provided_meta:
+            if queued is None and not user_provided_meta:
                 asyncio.create_task(self._auto_tag_and_review(note_id, user_id, payload.content))
 
         await persist_service_write(db, callback=after_commit)
@@ -308,7 +311,9 @@ class NoteService:
         只搜索当前用户的笔记（通过 metadata filter）。
         """
         require_enabled("notes")
-        if not current_workbench().enabled("knowledge"):
+        if not current_workbench().enabled("knowledge") or (
+            not E5_RAG_ENABLED and not E8_ENABLED and find_spec("chromadb") is None
+        ):
             matches = await db.scalars(
                 select(Note).where(
                     business_owner_filter(Note, user_id),
