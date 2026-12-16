@@ -51,7 +51,7 @@ flowchart LR
 | **Skill 与 MCP** | `backend/app/skills/`、`backend/mcp_servers/` | 标准 Skill 包管理与 `stdio` MCP 工具插件体系，支持工具白名单、风险等级、人工确认弹窗与超时控制 |
 | **离线评测门禁** | `benchmarks/` | Agent 与 RAG 离线夹具与评分器，作为 CI `smoke` / `regression` 强门禁 |
 
-[工作台指南](workbench.md)说明配置更新、模块权限、索引恢复与翻译事件。[Docker 部署准备清单](docker-readiness.md)记录当前运行时与后续独立 Worker 的边界。
+[工作台指南](workbench.md)说明配置更新、模块权限、索引恢复与翻译事件。[Docker 部署与恢复](docker-readiness.md)说明普通 MySQL 模式下 API 与独立 SQL Worker 的分工。API 独占嵌入式 Chroma 卷，Worker 按领取租约和用户当前权限补全笔记。
 
 ## 3. 数据权威与一致性
 

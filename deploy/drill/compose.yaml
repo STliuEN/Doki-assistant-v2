@@ -1,0 +1,15 @@
+services:
+  mock:
+    image: python:3.12-slim-bookworm
+    user: "10001:10001"
+    volumes:
+      - ./deploy/drill/mock.py:/mock.py:ro
+    command: ["python", "-u", "/mock.py"]
+    read_only: true
+  api:
+    environment:
+      DOKI_DRILL: "1"
+  worker:
+    environment:
+      JOB_LEASE_SECONDS: "12"
+      JOB_HEARTBEAT_SECONDS: "3"

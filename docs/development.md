@@ -6,7 +6,7 @@
 
 | 依赖 | 当前要求 |
 | --- | --- |
-| 系统 | Windows；后端 `uv` 配置限定 Windows 平台 |
+| 系统 | Windows 本机开发，Linux x86_64 支持 CPU 容器部署 |
 | Python | 3.12，使用 `uv` 管理依赖 |
 | Node.js | 建议 22.12+（确保 `node` / `npm` 在 `PATH` 中） |
 | MySQL | Docker 中的 Doki 专用 MySQL 8.0 实例（默认映射 `127.0.0.1:18010->3306`） |
@@ -43,7 +43,9 @@ uv run --frozen alembic current
 Pop-Location
 ```
 
-确认版本已到达上述唯一 head 后再启动应用。登录后前往「系统设置 → 我的工作台」，按照[独立翻译示例](workbench.md)验证保存和重新登录。需要规划 Linux 容器环境时参阅 [Docker 部署准备清单](docker-readiness.md)。
+确认版本已到达上述唯一 head 后再启动应用。登录后前往「系统设置 → 我的工作台」，按照[独立翻译示例](workbench.md)验证保存和重新登录。也可以按 [Docker 部署与恢复](docker-readiness.md)使用独立的 Linux 容器和专用数据卷，默认入口为 `http://127.0.0.1:18081`。
+
+容器环境在 API 和 Worker 同时设置 `DOKI_SQL_WORKER_ENABLED=true`，由 `python -m app.jobs.worker` 消费 SQL 笔记补全任务。常规本机开发保留进程内补全。不要只给 API 设置此开关，否则任务会持续排队。Linux 上单独运行完整后端测试时使用 `uv sync --project backend --frozen --extra dev --extra retrieval`，执行测试时也保留两个 extra。
 
 ### 方式一：单终端一键启动（推荐）
 
