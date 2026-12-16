@@ -35,6 +35,8 @@
 
 ## 3. Doki 侧接入 `doki-rag-mcp`
 
+以下固定 owner 的方式只适合单人本机环境。通用 MCP 工具受「通用 MCP 工具」开关与既有授权控制，不能依靠内置检索的模块开关来限制外部服务。多用户部署请使用第 4 节按请求绑定身份的方式。
+
 Doki 工作台自身的 Agent 可通过本地 MCP 配置（`backend/app/config/mcp.local.yaml`，不入 Git）以 `stdio` 模式挂载 `doki-rag-mcp`：
 
 ```yaml
@@ -78,6 +80,10 @@ servers:
 
 第 3 节把 `doki-rag-mcp` 作为普通 MCP 工具挂给 Agent，owner 固定写在配置里。另一种方式是打开内置开关：Agent 自带的知识库检索工具 `rag_summary_tools` 改走 `doki-rag-mcp`，owner 按每次请求从认证上下文注入，适合多用户部署。实现见 [`backend/app/rag/mcp_bridge.py`](../backend/app/rag/mcp_bridge.py)。
 
+需要部署和账户两层配置。先在 API 所在主机启用连接器并指定项目路径，再到[系统设置 → 我的工作台](workbench.md)打开「检索工具」和「优先使用本机 doki-rag-mcp」，保存后生效。首次登录默认关闭本机连接器，即使服务器已经配置也需要用户主动选择。对话、Skill、工具库和相关工具授权必须有效。
+
+启用本机连接器后，可单独停用「知识库与内置 RAG」。若部署开关关闭、项目路径为空或用户未选中连接器，只有内置检索开启时该工具才可走内部路径。配置齐全只代表可尝试调用，实际可用性取决于本机进程、模型与投影状态。
+
 ### 环境变量（`backend/.env`）
 
 | 变量 | 说明 |
@@ -88,7 +94,7 @@ servers:
 
 ### 调用行为
 
-- 每次检索都新起一个 `stdio` 子进程 `uv run --project <DOKI_RAG_MCP_PROJECT_DIR> --frozen doki-rag-mcp`，调用 `rag_search`（`top_k=6`，包含笔记，开启 BM25）。
+- 每次检索都新起一个 `stdio` 子进程 `uv run --project <DOKI_RAG_MCP_PROJECT_DIR> --frozen doki-rag-mcp`，调用 `rag_search`（`top_k=6`，开启 BM25，`include_notes` 跟随账户的笔记启用状态，停用时明确传 `false`）。
 - 子进程只拿到这些环境变量：MCP SDK 默认继承的系统变量（如 `PATH`）、Doki 进程中 `MYSQL_*` 和 `EMBED_*` 前缀的变量、`DOKI_CHROMA_PERSIST_DIRECTORY`、`DOKI_RAG_OWNER_ID`。`OPENAI_COMPATIBLE_EMBED_*` 和 `OLLAMA_BASE_URL` 目前不会转发，子进程使用 `doki-rag-mcp` 自己的默认值。
 - `DOKI_RAG_OWNER_ID` 取自当前认证用户，必须是规范的小写 UUID。缺少认证上下文，或模型传入的 `user_id` 与认证用户不一致时，工具直接返回错误，不发起检索。
 - `doki-rag-mcp` 返回 `status='degraded'` 时，工具把 `degraded_reason` 返回给 Agent；子进程启动失败或调用出错时返回“检索服务暂不可用”。两种情况都不会回退到内部检索。

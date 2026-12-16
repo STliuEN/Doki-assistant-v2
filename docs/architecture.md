@@ -42,18 +42,22 @@ flowchart LR
 | 模块 | 路径 | 职责与边界 |
 | --- | --- | --- |
 | **前端工作台** | `front/` | React 19 + TypeScript + Vite；仅通过 `/api/*` 与 `/health/*` 的 HTTP/SSE 接口与后端交互，类型由 `backend/openapi.json` 自动生成至 `front/src/types/openapi.generated.ts` |
+| **工作台配置** | `front/src/features/workbench/`、`backend/app/services/workbench.py`、`backend/app/core/workbench.py` | 每位用户一套设置。页面、受保护接口、工具执行与后台任务按模块策略检查。隐藏仅改变导航。 |
+| **翻译流程** | `backend/app/services/translation_workflow.py`、`front/src/pages/RealtimeTranslate.tsx` | 代码注册事件，逐句与整篇共用 SSE。收到完成事件后才允许导出。 |
 | **后端应用** | `backend/` | FastAPI 路由保持薄封装，核心业务逻辑下沉至 `app/services/` 与领域层；`backend/openapi.json` 为接口契约快照 |
-| **跨端契约** | `contracts/` | 认证 Token 等跨端共享契约定义，与前后端同 PR 同步演进 |
+| **跨端契约** | `contracts/` | 认证 Token 和[工作台 v1](../contracts/workbench_v1.json) 等跨端契约定义，与前后端同 PR 同步演进 |
 | **Agent 与知识检索** | `backend/app/agent/`、`backend/app/rag/` | LangGraph Agent 运行时、混合检索（向量 + BM25 + HyDE + 可选 Reranker）、多模态 PDF 解析与后台 SQL 任务消费 |
 | **可拔插模型层** | `backend/app/utils/` | 统一抽象对话、视觉与 Embedding 工厂，支持 `OPENAI_COMPATIBLE`（含真 SSE 流式与回环绕过代理）、`OLLAMA`、`ALIYUN` |
 | **Skill 与 MCP** | `backend/app/skills/`、`backend/mcp_servers/` | 标准 Skill 包管理与 `stdio` MCP 工具插件体系，支持工具白名单、风险等级、人工确认弹窗与超时控制 |
 | **离线评测门禁** | `benchmarks/` | Agent 与 RAG 离线夹具与评分器，作为 CI `smoke` / `regression` 强门禁 |
 
+[工作台指南](workbench.md)说明配置更新、模块权限、索引恢复与翻译事件。[Docker 部署准备清单](docker-readiness.md)记录当前运行时与后续独立 Worker 的边界。
+
 ## 3. 数据权威与一致性
 
 | 存储 | 定位 | 约束 |
 | --- | --- | --- |
-| **MySQL** | **唯一业务权威** | 持久化用户、会话、笔记、记忆、知识库元数据、RAG generation、模型配置、审计日志、Pending Action 与后台任务队列 |
+| **MySQL** | **唯一业务权威** | 持久化用户、工作台配置、会话、笔记、记忆、知识库元数据、RAG generation、模型配置、审计日志、Pending Action 与后台任务队列 |
 | **ChromaDB** | **派生检索投影** | 严格按 owner 隔离查询；写入失败保留 SQL 事实并可按 generation 全量重建，不作为业务事实源 |
 | **Redis** | **可选运行时层** | 用于全局限流（`RATE_LIMIT_ENABLED=true`）与认证状态缓存；可丢失，不承载持久事实 |
 
