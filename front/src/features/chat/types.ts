@@ -43,7 +43,7 @@ export const defaultRagRetrievalSettings: RagRetrievalSettings = {
 }
 
 export const quickQuestions = [
-  '帮我写一篇关于机器学习的笔记',
-  '总结一下今天要复习的内容',
-  'RAG 是什么？',
+  '帮我把今天的任务排出优先级',
+  '把一段技术说明改写得更容易理解',
+  '为一首新歌构思三个不同的主题',
 ]

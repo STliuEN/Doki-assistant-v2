@@ -1,5 +1,6 @@
 import { lazy, Suspense } from 'react'
 import type { RouteObject } from 'react-router-dom'
+import { ModulePage, WorkbenchHome } from '../features/workbench/WorkbenchProvider'
 import MainLayout from '../layouts/MainLayout'
 import AuthLayout from '../layouts/AuthLayout'
 import LoadingSkeleton from '../components/common/LoadingSkeleton'
@@ -39,18 +40,18 @@ const routes: RouteObject[] = [
     path: '/',
     element: <MainLayout />,
     children: [
-      { index: true, element: <LazyLoad><NoteList /></LazyLoad> },
-      { path: 'notes', element: <LazyLoad><NoteList /></LazyLoad> },
-      { path: 'notes/:id', element: <LazyLoad><NoteEditor /></LazyLoad> },
-      { path: 'notes/new', element: <LazyLoad><NoteEditor /></LazyLoad> },
-      { path: 'chat', element: <LazyLoad><AIChat /></LazyLoad> },
-      { path: 'chat/:sessionId', element: <LazyLoad><AIChat /></LazyLoad> },
-      { path: 'translate', element: <LazyLoad><RealtimeTranslate /></LazyLoad> },
-      { path: 'sessions', element: <LazyLoad><Sessions /></LazyLoad> },
-      { path: 'memory', element: <LazyLoad><MemoryCenter /></LazyLoad> },
-      { path: 'knowledge', element: <LazyLoad><KnowledgeBase /></LazyLoad> },
-      { path: 'skills', element: <LazyLoad><SkillManager /></LazyLoad> },
-      { path: 'tools', element: <LazyLoad><ToolManager /></LazyLoad> },
+      { index: true, element: <WorkbenchHome /> },
+      { path: 'notes', element: <ModulePage id="notes"><LazyLoad><NoteList /></LazyLoad></ModulePage> },
+      { path: 'notes/:id', element: <ModulePage id="notes"><LazyLoad><NoteEditor /></LazyLoad></ModulePage> },
+      { path: 'notes/new', element: <ModulePage id="notes"><LazyLoad><NoteEditor /></LazyLoad></ModulePage> },
+      { path: 'chat', element: <ModulePage id="chat"><LazyLoad><AIChat /></LazyLoad></ModulePage> },
+      { path: 'chat/:sessionId', element: <ModulePage id="chat"><LazyLoad><AIChat /></LazyLoad></ModulePage> },
+      { path: 'translate', element: <ModulePage id="translate"><LazyLoad><RealtimeTranslate /></LazyLoad></ModulePage> },
+      { path: 'sessions', element: <ModulePage id="sessions"><LazyLoad><Sessions /></LazyLoad></ModulePage> },
+      { path: 'memory', element: <ModulePage id="memory"><LazyLoad><MemoryCenter /></LazyLoad></ModulePage> },
+      { path: 'knowledge', element: <ModulePage id="knowledge"><LazyLoad><KnowledgeBase /></LazyLoad></ModulePage> },
+      { path: 'skills', element: <ModulePage id="skills"><LazyLoad><SkillManager /></LazyLoad></ModulePage> },
+      { path: 'tools', element: <ModulePage id="tools"><LazyLoad><ToolManager /></LazyLoad></ModulePage> },
       { path: 'profile', element: <LazyLoad><Profile /></LazyLoad> },
       { path: 'model-settings', element: <LazyLoad><ModelSettings /></LazyLoad> },
       { path: 'settings', element: <LazyLoad><Settings /></LazyLoad> },

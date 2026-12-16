@@ -11,6 +11,8 @@ export const endpoints = {
   // File upload
   uploadFile: '/file/upload/',
 
+  workbench: '/api/workbench',
+
   // AI Chat
   agentQueryStream: '/api/chat/agent/query/stream',
   chatPromptModes: '/api/chat/prompt-modes',

@@ -26,7 +26,7 @@ export default function Login() {
       const res = await authApi.login(username, password)
       login(res.token, res.user)
       i18n.changeLanguage(useLanguageStore.getState().lang)
-      navigate('/notes')
+      navigate('/', { replace: true })
     } catch (err: unknown) {
       setError(authErrorMessage(err, '登录失败，请检查用户名和密码'))
     } finally {

@@ -75,7 +75,7 @@ export default function Profile() {
           gender: String(userField.gender ?? form.gender),
           bio: (userField.bio as string) || form.bio,
         }
-        setUserInfo(info as UserInfo)
+        setUserInfo({ ...userInfo, ...info } as UserInfo)
         setMessage(t('profile.save') + ' OK')
       }
       setEditing(false)

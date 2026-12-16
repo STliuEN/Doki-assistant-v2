@@ -1,11 +1,10 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Plus, MessageSquare, Trash2 } from 'lucide-react'
 import { sessionsApi } from '../api/sessions'
-import { useSessionStore } from '../stores/useSessionStore'
-import { useUserStore } from '../stores/useUserStore'
+import { useWorkbench } from '../features/workbench/context'
 import type { ChatSession } from '../types/api'
 import EmptyState from '../components/common/EmptyState'
 import ConfirmDialog from '../components/common/ConfirmDialog'
@@ -13,31 +12,28 @@ import ConfirmDialog from '../components/common/ConfirmDialog'
 export default function Sessions() {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const userId = useUserStore((s) => s.userInfo?.uuid || s.userInfo?.user_id || s.userInfo?.id || '')
-  const { sessions, setSessions, removeSession, setLoading, loading } = useSessionStore()
+  const { owner: userId } = useWorkbench()
+  const [sessions, setSessions] = useState<ChatSession[]>([])
+  const [loading, setLoading] = useState(true)
   const [deleteTarget, setDeleteTarget] = useState<ChatSession | null>(null)
 
-  const loadSessions = useCallback(async () => {
-    if (!userId) return
-    setLoading(true)
-    try {
-      const res = await sessionsApi.list(userId as string)
-      const sessionList = (res.data as { sessions: ChatSession[] } | undefined)?.sessions || []
-      setSessions(sessionList as ChatSession[])
-    } catch {
-      toast.error('加载会话列表失败')
-    } finally {
-      setLoading(false)
-    }
-  }, [setLoading, setSessions, userId])
-
-  useEffect(() => { loadSessions() }, [loadSessions])
+  useEffect(() => {
+    let active = true
+    sessionsApi.list(userId).then(res => {
+      if (active) setSessions(res.data?.sessions ?? [])
+    }).catch(() => {
+      if (active) toast.error('加载会话列表失败')
+    }).finally(() => {
+      if (active) setLoading(false)
+    })
+    return () => { active = false }
+  }, [userId])
 
   const handleDelete = async () => {
     if (!deleteTarget) return
     try {
       await sessionsApi.delete(deleteTarget.id)
-      removeSession(deleteTarget.id)
+      setSessions(items => items.filter(item => item.id !== deleteTarget.id))
     } catch {
       toast.error('删除会话失败')
     }
@@ -55,7 +51,7 @@ export default function Sessions() {
         <h1 className="font-heading text-xl font-semibold text-[var(--color-text)]">{t('chat.title')}</h1>
         <button
           onClick={() => {
-            sessionStorage.removeItem('lastSessionId')
+            sessionStorage.removeItem(userId + ':lastSessionId')
             navigate('/chat')
           }}
           className="flex items-center gap-2 px-4 py-2 rounded-md bg-[var(--color-accent)] text-white text-sm hover:bg-blue-700 transition-colors"
@@ -78,7 +74,7 @@ export default function Sessions() {
           action={
             <button
               onClick={() => {
-                sessionStorage.removeItem('lastSessionId')
+                sessionStorage.removeItem(userId + ':lastSessionId')
                 navigate('/chat')
               }}
               className="px-4 py-2 text-sm rounded-md bg-[var(--color-accent)] text-white"
