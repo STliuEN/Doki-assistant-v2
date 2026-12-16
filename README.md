@@ -100,6 +100,7 @@ docs/             使用、开发、模型接入与架构文档
 | --- | --- |
 | [工作台指南](docs/workbench.md) | 配置首页、独立翻译、可选笔记和检索、固定步骤与事件 |
 | [产品方向](docs/product-direction-workbench.md) | 工作台、云部署与音乐制作路线 |
+| [P1.5 音乐制作工作台设计](docs/song-studio-hub-integration.md) | 规划中的工程进度界面、Song Studio Hub 只读接入与验收范围 |
 | [Docker 部署与恢复](docs/docker-readiness.md) | Linux CPU 镜像、Compose 启动、独立 Worker、加密备份和恢复演练 |
 | [仓库规则](AGENTS.md) | 分工、分支与 PR 机制、远端白名单与标准流程 |
 | [协作流程](docs/CONTRIBUTING.md) | 新人上手、分支操作、提交规范与 PR 自查 |
