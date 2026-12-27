@@ -9,7 +9,7 @@ import { enabled, useWorkbench } from '../features/workbench/context'
 import { OutlinePanel, RelatedFragments } from '../features/notes'
 import { notesApi } from '../api/notes'
 import { noteTemplatesApi } from '../api/noteTemplates'
-import type { Note, NoteTemplate } from '../types/api'
+import type { NoteTemplate } from '../types/api'
 import ConfirmDialog from '../components/common/ConfirmDialog'
 
 const ICON_MAP: Record<string, React.ComponentType<{ size?: number; className?: string }>> = {
@@ -78,17 +78,23 @@ function saveTemplateOrder(ids: string[]) {
 
 export default function NoteEditor() {
   const { config, owner } = useWorkbench()
-  const draftKey = owner + ':note_draft'
-  const relatedEnabled = enabled(config, 'knowledge')
   const { id } = useParams()
+  // A route change must retire the previous editor and its keyboard shortcuts together.
+  return <NoteDocument key={JSON.stringify([owner, id])} id={id} owner={owner} relatedEnabled={enabled(config, 'knowledge')} />
+}
+
+function NoteDocument({ id, owner, relatedEnabled }: { id?: string, owner: string, relatedEnabled: boolean }) {
+  const draftKey = owner + ':note_draft'
+  const isNew = !id || id === 'new'
   const navigate = useNavigate()
   const { t } = useTranslation()
   const [title, setTitle] = useState(() => draftField<string>(draftKey, id, 'title', ''))
   const [content, setContent] = useState(() => draftField<string>(draftKey, id, 'content', ''))
   const [category, setCategory] = useState(() => draftField<string>(draftKey, id, 'category', ''))
   const [tags, setTags] = useState<string[]>(() => draftField<string[]>(draftKey, id, 'tags', []))
-  const [loading, setLoading] = useState(false)
+  const [loadState, setLoadState] = useState<'loading' | 'ready' | 'failed'>(isNew ? 'ready' : 'loading')
   const [saving, setSaving] = useState(false)
+  const saveInFlight = useRef(false)
   const [showDelete, setShowDelete] = useState(false)
   const [showRelated, setShowRelated] = useState(false)
   const [showOutline, setShowOutline] = useState(false)
@@ -107,7 +113,6 @@ export default function NoteEditor() {
   const dragItem = useRef<number | null>(null)
   const templateApplied = useRef(false)
   const editorRef = useRef<TiptapEditorHandle>(null)
-  const isNew = !id || id === 'new'
 
   const refreshTemplates = useCallback(() => {
     noteTemplatesApi.list().then((res) => {
@@ -126,16 +131,24 @@ export default function NoteEditor() {
   }, [])
 
   useEffect(() => {
-    if (isNew || !id) return
-    setLoading(true)
-    notesApi.get(id).then((res) => {
-      const note = res.data as Note
+    if (!id || loadState !== 'loading') return
+    let active = true
+    notesApi.get(id).then(({ data: note }) => {
+      if (!active) return
+      if (note?.id !== id || typeof note.title !== 'string' || typeof note.content !== 'string') {
+        setLoadState('failed')
+        return
+      }
       setTitle(note.title)
       setContent(note.content)
       setCategory(note.category || '')
       setTags(note.tags || [])
-    }).catch(() => {}).finally(() => setLoading(false))
-  }, [id, isNew])
+      setLoadState('ready')
+    }).catch(() => {
+      if (active) setLoadState('failed')
+    })
+    return () => { active = false }
+  }, [id, loadState])
 
   const autoSave = useCallback(() => {
     if (isNew) {
@@ -160,24 +173,31 @@ export default function NoteEditor() {
     refreshTemplates()
   }, [isNew, refreshTemplates])
 
+  useEffect(() => () => { saveInFlight.current = false }, [])
+
   const handleSave = useCallback(async () => {
+    if (loadState !== 'ready' || saveInFlight.current) return
     if (!title.trim() && !content.trim()) return
+    saveInFlight.current = true
     setSaving(true)
     try {
       if (isNew) {
         const res = await notesApi.create({ title, content, category: category || undefined, tags })
+        if (!saveInFlight.current) return
+        if (!res.data?.id) throw new Error('Missing note id')
         localStorage.removeItem(draftKey)
-        navigate(`/notes/${(res.data as Note).id}`, { replace: true })
+        navigate(`/notes/${res.data.id}`, { replace: true })
       } else if (id) {
         await notesApi.update(id, { title, content, category, tags })
-        toast.success('保存成功')
+        if (saveInFlight.current) toast.success('保存成功')
       }
     } catch {
-      toast.error('保存失败')
+      if (saveInFlight.current) toast.error('保存失败')
     } finally {
+      saveInFlight.current = false
       setSaving(false)
     }
-  }, [category, content, draftKey, id, isNew, navigate, tags, title])
+  }, [category, content, draftKey, id, isNew, loadState, navigate, tags, title])
 
   const handleDelete = async () => {
     if (!id) return
@@ -335,9 +355,22 @@ export default function NoteEditor() {
     return () => window.removeEventListener('keydown', handler)
   }, [])
 
-  if (loading) {
+  if (loadState === 'failed') {
     return (
-      <div className="flex items-center justify-center h-full">
+      <div className="page-frame flex flex-col items-center gap-4">
+        <p role="alert" className="text-sm text-[var(--color-danger)]">{t('desk.loadFailed')}</p>
+        <div className="flex gap-3">
+          <button className="quiet-action" onClick={() => navigate('/notes')}>{t('common.back')}</button>
+          <button className="primary-action" onClick={() => setLoadState('loading')}>{t('common.retry')}</button>
+        </div>
+      </div>
+    )
+  }
+
+  if (loadState === 'loading') {
+    return (
+      <div role="status" className="flex items-center justify-center h-full">
+        <span className="sr-only">{t('common.loading')}</span>
         <div className="w-5 h-5 border-2 border-[var(--color-border)] border-t-[var(--color-accent)] rounded-full animate-spin" />
       </div>
     )
@@ -346,7 +379,7 @@ export default function NoteEditor() {
   if (showTemplatePicker) {
     return (
       <div className="h-full flex flex-col bg-[var(--color-bg)]">
-        <header className="flex items-center flex-shrink-0 h-11 px-6 border-b border-[var(--color-border-light)]">
+        <header className="flex items-center flex-shrink-0 min-h-14 flex-wrap gap-2 px-3 sm:px-6 border-b border-[var(--color-border-light)]">
           <button
             onClick={() => navigate('/notes')}
             className="flex items-center justify-center w-8 h-8 text-[var(--color-text-tertiary)] hover:text-[var(--color-text)] hover:bg-[var(--color-bg-secondary)] rounded-lg transition-colors"
@@ -542,7 +575,7 @@ export default function NoteEditor() {
   return (
     <div className="h-full flex flex-col bg-[var(--color-bg)]">
       {/* ====== Top bar ====== */}
-      <header className="flex items-center justify-between flex-shrink-0 h-11 px-6 border-b border-[var(--color-border-light)]">
+      <header className="flex items-center justify-between flex-shrink-0 min-h-14 flex-wrap gap-2 px-3 sm:px-6 border-b border-[var(--color-border-light)]">
         <button
           onClick={() => navigate('/notes')}
           className="flex items-center justify-center w-8 h-8 text-[var(--color-text-tertiary)] hover:text-[var(--color-text)] hover:bg-[var(--color-bg-secondary)] rounded-lg transition-colors"
@@ -557,7 +590,7 @@ export default function NoteEditor() {
 
         <div className="flex items-center gap-1">
           <button
-            onClick={() => setShowOutline((v) => !v)}
+            onClick={() => { setShowRelated(false); setShowOutline(v => !v) }}
             className={`flex items-center justify-center w-8 h-8 rounded-lg transition-colors ${
               showOutline
                 ? 'text-[var(--color-accent)] bg-[var(--color-accent-bg)]'
@@ -570,7 +603,7 @@ export default function NoteEditor() {
           <span className="w-px h-5 bg-[var(--color-border-light)] mx-0.5" />
           {relatedEnabled && !isNew && (
             <button
-              onClick={() => setShowRelated((v) => !v)}
+              onClick={() => { setShowOutline(false); setShowRelated(v => !v) }}
               className={`flex items-center justify-center w-8 h-8 rounded-lg transition-colors ${
                 showRelated
                   ? 'text-[var(--color-accent)] bg-[var(--color-accent-bg)]'
@@ -592,6 +625,7 @@ export default function NoteEditor() {
           )}
           {!isNew && (
             <button
+              disabled={saving}
               onClick={() => setShowDelete(true)}
               className="flex items-center justify-center w-8 h-8 text-[var(--color-text-tertiary)] hover:text-[var(--color-danger)] hover:bg-[var(--color-danger-bg)] rounded-lg transition-colors"
               title={t('note.delete')}
@@ -619,7 +653,7 @@ export default function NoteEditor() {
         </div>
       </header>
 
-      <div className="flex-1 flex min-h-0">
+      <div className="note-canvas relative flex-1 flex min-h-0" inert={saving} aria-busy={saving}>
         <OutlinePanel
           content={content}
           open={showOutline}
@@ -628,7 +662,7 @@ export default function NoteEditor() {
         />
         <div className="flex flex-col flex-1 min-w-0">
           {/* ====== Title ====== */}
-          <div className="flex-shrink-0 px-10 pt-10 pb-4">
+          <div className="flex-shrink-0 px-4 pt-6 pb-4 sm:px-10 sm:pt-10">
             <input
               type="text"
               value={title}
@@ -639,9 +673,9 @@ export default function NoteEditor() {
           </div>
 
           {/* ====== Category pills + Tags ====== */}
-          <div className="flex-shrink-0 px-10 pb-6">
+          <div className="flex-shrink-0 px-4 pb-5 sm:px-10">
             <div className="flex items-center gap-3 flex-wrap">
-              <div className="flex items-center gap-1">
+              <div className="flex flex-wrap items-center gap-1">
                 {CATEGORIES.map((cat) => (
                   <button
                     key={cat.value}

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { SkillAuthorization } from '../features/skills'
 import {
   Archive,
@@ -304,17 +304,25 @@ export default function SkillManager() {
   const [resourceTargetPath, setResourceTargetPath] = useState('')
   const importInputRef = useRef<HTMLInputElement>(null)
   const resourceInputRef = useRef<HTMLInputElement>(null)
+  const requests = useRef({ catalog: 0, detail: 0, versions: 0 })
+  const activeEditor = useRef<SkillDetail | null>(null)
 
   const selectedSkill = useMemo(
     () => skills.find((skill) => skill.id === selectedId),
     [skills, selectedId],
   )
   const selectedExists = Boolean(selectedSkill)
-  const hasEditor = creating || selectedExists
+  const hasEditor = creating || (!loading && selectedExists && form.id === selectedId && baseline.id === selectedId)
   const contentDirty = hasEditor && contentSnapshot(form) !== contentSnapshot(baseline)
   const settingsDirty = hasEditor && settingsSnapshot(form) !== settingsSnapshot(baseline)
   const isDirty = creating || contentDirty || settingsDirty
   const busy = Boolean(operation)
+
+  // An authorization change may finish after the user switched away, even back to the same ID.
+  useLayoutEffect(() => {
+    activeEditor.current = hasEditor && !isDirty && !busy ? baseline : null
+    return () => { activeEditor.current = null }
+  }, [baseline, busy, hasEditor, isDirty])
 
   const detailActions = form.allowed_actions ?? selectedSkill?.allowed_actions
   const canCreate = allows(catalogActions, ['create', 'create_draft', 'create_skill', 'skill_create'], true)
@@ -381,99 +389,117 @@ export default function SkillManager() {
     }
   }, [groupedTools, openToolCategory])
 
-  const loadCatalog = useCallback(async (nextSelectedId?: string) => {
+  const loadCatalog = useCallback(async () => {
+    const request = ++requests.current.catalog
     let res
     try {
       res = await chatApi.skillCatalog()
     } catch {
+      if (request !== requests.current.catalog) return
       res = await chatApi.skills()
     }
+    if (request !== requests.current.catalog) return
     const catalog = res.data
     setSkills(catalog?.skills || [])
     setTools(catalog?.tools || [])
     setCatalogActions(catalog?.allowed_actions)
-    if (nextSelectedId) setSelectedId(nextSelectedId)
-    return catalog
   }, [])
 
-  const loadDetail = useCallback(async (skillId: string) => {
-    setLoading(true)
+  const resetVersions = useCallback(() => {
+    requests.current.versions++
+    setVersions([])
+    setVersionsLoadedFor('')
+    setVersionsLoading(false)
+  }, [])
+
+  const resetEditor = useCallback(() => {
+    requests.current.detail++
+    resetVersions()
+    setLoading(false)
     setToolMenuOpen(false)
-    try {
-      const res = await chatApi.skillDetail(skillId)
-      if (res.data) {
-        const detail = cloneSkill(res.data)
-        setForm(detail)
-        setBaseline(cloneSkill(detail))
-        setResourceChanges(emptyResourceChanges())
-        setResourcePath('')
-        setResourceTargetPath('')
-      }
-    } finally {
-      setLoading(false)
-    }
-  }, [])
-
-  const loadVersions = useCallback(async (skillId: string) => {
-    setVersionsLoading(true)
-    try {
-      const res = await chatApi.skillVersions(skillId)
-      setVersions(res.data?.versions || [])
-      setVersionsLoadedFor(skillId)
-    } catch (error) {
-      setMessage(errorMessage(error, '加载版本历史失败'))
-    } finally {
-      setVersionsLoading(false)
-    }
-  }, [])
-
-  useEffect(() => {
-    loadCatalog().catch((error) => setMessage(errorMessage(error, '加载 Skill 列表失败')))
-  }, [loadCatalog])
-
-  useEffect(() => {
-    if (!creating && !selectedId && skills.length > 0) setSelectedId(skills[0].id)
-  }, [creating, selectedId, skills])
-
-  useEffect(() => {
-    if (creating) {
-      setLoading(false)
-      return
-    }
-    if (!selectedId) {
-      const empty = cloneSkill(emptySkill)
-      setForm(empty)
-      setBaseline(cloneSkill(empty))
-      setResourceChanges(emptyResourceChanges())
-      setResourcePath('')
-      setResourceTargetPath('')
-      return
-    }
-    loadDetail(selectedId).catch((error) => setMessage(errorMessage(error, '加载 Skill 详情失败')))
-  }, [creating, loadDetail, selectedId])
-
-  useEffect(() => {
-    if (activeTab === 'versions' && selectedId && versionsLoadedFor !== selectedId) {
-      loadVersions(selectedId).catch(() => undefined)
-    }
-  }, [activeTab, loadVersions, selectedId, versionsLoadedFor])
-
-  const selectSkill = (skillId: string) => {
-    if (skillId === selectedId && !creating) return
-    if (!confirmDiscard()) return
-    setCreating(false)
-    setActiveTab('content')
-    setSelectedId(skillId)
+    setForm(cloneSkill(emptySkill))
+    setBaseline(cloneSkill(emptySkill))
     setPendingDraft(null)
-    setImportReview(null)
     setResourceChanges(emptyResourceChanges())
     setResourcePath('')
     setResourceTargetPath('')
+  }, [resetVersions])
+
+  const loadDetail = useCallback(async (skillId: string, refreshCatalog = false) => {
+    resetEditor()
+    const request = requests.current.detail
+    setCreating(false)
+    setSelectedId(skillId)
+    setLoading(true)
+    try {
+      if (refreshCatalog) await loadCatalog()
+      if (request !== requests.current.detail) return false
+      const res = await chatApi.skillDetail(skillId)
+      if (request !== requests.current.detail) return false
+      if (res.data?.id !== skillId) throw new Error('Skill 详情与选择不一致，请重试。')
+      const detail = cloneSkill(res.data)
+      setForm(detail)
+      setBaseline(cloneSkill(detail))
+      return true
+    } catch (error) {
+      if (request === requests.current.detail) setMessage(errorMessage(error, '加载 Skill 详情失败'))
+      return false
+    } finally {
+      if (request === requests.current.detail) setLoading(false)
+    }
+  }, [loadCatalog, resetEditor])
+
+  const loadVersions = useCallback(async (skillId: string) => {
+    const request = ++requests.current.versions
+    setVersionsLoading(true)
+    setVersions([])
+    try {
+      const res = await chatApi.skillVersions(skillId)
+      if (request !== requests.current.versions) return
+      setVersions(res.data?.versions || [])
+      setVersionsLoadedFor(skillId)
+    } catch (error) {
+      if (request === requests.current.versions) setMessage(errorMessage(error, '加载版本历史失败'))
+    } finally {
+      if (request === requests.current.versions) setVersionsLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    const initial = loadCatalog()
+    const pending = requests.current
+    const request = pending.catalog
+    initial.catch((error) => {
+      if (request === pending.catalog) setMessage(errorMessage(error, '加载 Skill 列表失败'))
+    })
+    return () => {
+      pending.catalog++
+      pending.detail++
+      pending.versions++
+    }
+  }, [loadCatalog])
+
+  useEffect(() => {
+    if (!busy && !creating && !selectedId && skills.length > 0) void loadDetail(skills[0].id)
+  }, [busy, creating, loadDetail, selectedId, skills])
+
+  useEffect(() => {
+    if (!busy && hasEditor && activeTab === 'versions' && selectedId && versionsLoadedFor !== selectedId) {
+      void loadVersions(selectedId)
+    }
+  }, [activeTab, busy, hasEditor, loadVersions, selectedId, versionsLoadedFor])
+
+  const selectSkill = (skillId: string) => {
+    if (busy || (skillId === selectedId && (hasEditor || loading))) return
+    if (!confirmDiscard()) return
+    setActiveTab('content')
+    setImportReview(null)
     setMessage('')
+    void loadDetail(skillId, !selectedExists && selectedId === skillId)
   }
 
   const startCreate = () => {
-    if (!canCreate || !confirmDiscard()) return
+    if (busy || !canCreate || !confirmDiscard()) return
     const index = skills.length + 1
     const id = slugifyName(`custom-skill-${index}`, `custom-skill-${index}`)
     const draft = cloneSkill({
@@ -483,28 +509,28 @@ export default function SkillManager() {
       description: '描述这个 Skill 的用途。',
       instructions: '# 新 Skill\n\n描述这个 Skill 的行为规则。\n',
     })
+    resetEditor()
     setCreating(true)
     setSelectedId('')
     setForm(draft)
     setBaseline(cloneSkill(draft))
     setActiveTab('content')
-    setVersions([])
-    setVersionsLoadedFor('')
-    setPendingDraft(null)
     setImportReview(null)
-    setResourceChanges(emptyResourceChanges())
-    setResourcePath('')
-    setResourceTargetPath('')
     setMessage('')
   }
 
   const openImport = () => {
-    if (!canImport || !confirmDiscard()) return
+    if (busy || !canImport || !confirmDiscard()) return
     importInputRef.current?.click()
   }
 
+  const refreshAfterWrite = async (skillId: string, outcome: string) => {
+    const loaded = await loadDetail(skillId, true)
+    setMessage(loaded ? outcome : outcome + ' 刷新详情失败，请重试加载。')
+  }
+
   const importPackage = async (file: File | undefined) => {
-    if (!file) return
+    if (!file || busy || !canImport) return
     if (!file.name.toLowerCase().endsWith('.zip')) {
       setMessage('请选择 ZIP 格式的 Skill package。')
       return
@@ -529,7 +555,7 @@ export default function SkillManager() {
         latest = (await chatApi.skillImportDetail(importId)).data
       }
       await loadCatalog()
-      setVersionsLoadedFor('')
+      resetVersions()
       const importStatus = latest?.status || 'processing'
       const diagnostic = latest?.diagnostics?.[0]
       const diagnosticText = diagnostic
@@ -554,6 +580,7 @@ export default function SkillManager() {
   }
 
   const approveImport = async () => {
+    if (busy || !canImport || !confirmDiscard()) return
     const importId = importReview?.import_id || importReview?.id
     const digest = importReview?.digest || ''
     if (!importId || !digest) {
@@ -581,12 +608,14 @@ export default function SkillManager() {
       })
       const installedId = res.data?.id
       setImportReview(null)
-      await loadCatalog(installedId)
+      const outcome = 'Skill package 已安装并保持禁用，请完成管理设置后再启用。'
       if (installedId) {
-        setCreating(false)
-        setSelectedId(installedId)
+        setActiveTab('content')
+        await refreshAfterWrite(installedId, outcome)
+      } else {
+        await loadCatalog()
+        setMessage(outcome)
       }
-      setMessage('Skill package 已安装并保持禁用，请完成管理设置后再启用。')
     } catch (error) {
       setMessage(errorMessage(error, '批准安装失败'))
     } finally {
@@ -619,7 +648,8 @@ export default function SkillManager() {
   }
 
   const uploadResource = async (file: File | undefined) => {
-    if (!file) return
+    if (!file || busy || !hasEditor || !canSaveContent) return
+    setOperation('resource')
     try {
       const requestedPath = resourceTargetPath || resourcePath || file.name
       const path = validateResourcePath(requestedPath)
@@ -651,6 +681,7 @@ export default function SkillManager() {
     } catch (error) {
       setMessage(errorMessage(error, '读取资源失败'))
     } finally {
+      setOperation('')
       setResourceTargetPath('')
       if (resourceInputRef.current) resourceInputRef.current.value = ''
     }
@@ -736,6 +767,7 @@ export default function SkillManager() {
   })
 
   const save = async () => {
+    if (busy || !hasEditor || (!creating && pendingDraft && pendingDraft.id !== selectedId)) return
     if (!String(form.name || form.id).trim() || !form.label.trim() || !form.description.trim()) {
       setMessage('标准名称、显示名称和描述不能为空。')
       return
@@ -772,9 +804,12 @@ export default function SkillManager() {
                 expected_revision: currentRevision,
               },
             )
-          const draftId = res.data?.id || pendingDraft?.id || selectedId
+          const draftId = res.data?.id
           const draftRevision = revisionNumber(res.data?.revision)
           if (!draftId || !draftRevision) throw new Error('draft 响应缺少 Skill ID 或 revision')
+          if ((!creating && draftId !== selectedId) || (pendingDraft && draftId !== pendingDraft.id)) {
+            throw new Error('草稿与当前 Skill 不一致，已停止发布。')
+          }
           savedDraft = {
             id: draftId,
             revision: draftRevision,
@@ -790,14 +825,10 @@ export default function SkillManager() {
           buildSettingsPayload(savedDraft.revision),
         )
         published = true
-        const publishedId = publishRes.data?.id || savedDraft.id
-        setCreating(false)
-        setPendingDraft(null)
-        setSelectedId(publishedId)
-        await loadCatalog(publishedId)
-        await loadDetail(publishedId)
-        setVersionsLoadedFor('')
-        setMessage(creating ? 'Skill 已创建并发布。' : 'Skill 新版本已发布。')
+        const outcome = publishRes.data?.id !== savedDraft.id
+          ? '发布结果与草稿不一致，请核对当前版本。'
+          : creating ? 'Skill 已创建并发布。' : 'Skill 新版本已发布。'
+        await refreshAfterWrite(savedDraft.id, outcome)
       } else {
         if (!settingsDirty) {
           setMessage('没有需要保存的改动。')
@@ -806,10 +837,7 @@ export default function SkillManager() {
         const revision = revisionNumber(form.revision)
         if (!revision) throw new Error('Skill 详情缺少有效 revision，请刷新后重试')
         await chatApi.updateSkillSettings(selectedId, buildSettingsPayload(revision))
-        await loadCatalog(selectedId)
-        await loadDetail(selectedId)
-        setVersionsLoadedFor('')
-        setMessage('Skill 管理设置已保存。')
+        await refreshAfterWrite(selectedId, 'Skill 管理设置已保存。')
       }
     } catch (error) {
       if (published) {
@@ -825,7 +853,7 @@ export default function SkillManager() {
   }
 
   const archiveSkill = async () => {
-    if (!selectedExists || !selectedId || !canArchive || !confirmDiscard()) return
+    if (busy || !hasEditor || !selectedId || !canArchive || !confirmDiscard()) return
     const revision = revisionNumber(form.revision)
     if (!revision) {
       setMessage('Skill 详情缺少有效 revision，请刷新后重试。')
@@ -836,18 +864,12 @@ export default function SkillManager() {
     setMessage('')
     try {
       await chatApi.deleteSkill(selectedId, revision)
+      resetEditor()
       setCreating(false)
       setSelectedId('')
-      const empty = cloneSkill(emptySkill)
-      setForm(empty)
-      setBaseline(cloneSkill(empty))
-      setVersions([])
-      setVersionsLoadedFor('')
-      setPendingDraft(null)
+      setSkills((current) => current.filter((skill) => skill.id !== selectedId))
+      setActiveTab('content')
       setImportReview(null)
-      setResourceChanges(emptyResourceChanges())
-      setResourcePath('')
-      setResourceTargetPath('')
       await loadCatalog()
       setMessage('Skill 已归档。')
     } catch (error) {
@@ -858,6 +880,7 @@ export default function SkillManager() {
   }
 
   const rollback = async (version: SkillVersion) => {
+    if (busy || !hasEditor || versionsLoading || versionsLoadedFor !== selectedId || !versions.includes(version)) return
     const token = versionToken(version)
     const targetVersionId = versionId(version)
     const revision = revisionNumber(form.revision)
@@ -871,10 +894,7 @@ export default function SkillManager() {
     setMessage('')
     try {
       await chatApi.rollbackSkill(selectedId, targetVersionId, revision)
-      await loadCatalog(selectedId)
-      await loadDetail(selectedId)
-      await loadVersions(selectedId)
-      setMessage(`Skill 已回滚到版本 ${String(token)}。`)
+      await refreshAfterWrite(selectedId, `Skill 已回滚到版本 ${String(token)}。`)
     } catch (error) {
       setMessage(errorMessage(error, '回滚失败，当前有效版本保持不变'))
     } finally {
@@ -883,7 +903,7 @@ export default function SkillManager() {
   }
 
   const exportPackage = async () => {
-    if (!selectedId || !canExport) return
+    if (busy || !hasEditor || !selectedId || !canExport) return
     setOperation('export')
     setMessage('')
     try {
@@ -915,8 +935,19 @@ export default function SkillManager() {
     }
   }
 
+  const refreshAuthorization = async () => {
+    if (activeEditor.current !== baseline) return
+    setOperation('authorization')
+    setMessage('')
+    try {
+      await loadDetail(selectedId, true)
+    } finally {
+      setOperation('')
+    }
+  }
+
   return (
-    <div className="h-full min-h-0 flex flex-col lg:flex-row bg-[var(--color-bg)]">
+    <div className="library-space h-full min-h-0 flex flex-col lg:flex-row bg-[var(--color-bg)]">
       <aside className="w-full lg:w-72 shrink-0 border-b lg:border-b-0 lg:border-r border-[var(--color-border)] bg-[var(--color-card)] p-4 space-y-4 max-h-64 lg:max-h-none overflow-y-auto">
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
@@ -964,6 +995,7 @@ export default function SkillManager() {
                 key={skill.id}
                 type="button"
                 onClick={() => selectSkill(skill.id)}
+                disabled={busy}
                 className={`w-full text-left px-3 py-2 rounded-md border transition-colors ${
                   selectedId === skill.id && !creating
                     ? 'border-[var(--color-accent)] bg-[var(--color-accent-bg)] text-[var(--color-accent)]'
@@ -1034,10 +1066,14 @@ export default function SkillManager() {
         {!hasEditor ? (
           <div className="mx-auto flex min-h-72 max-w-xl flex-col items-center justify-center text-center text-[var(--color-text-secondary)]">
             <Package size={30} className="mb-3" />
-            <p className="text-sm">选择一个 Skill，或新建、导入标准 package。</p>
+            {loading ? <p role="status" className="text-sm">正在加载 Skill...</p> : <>
+              <p role="status" className="text-sm">{message || (selectedId ? '加载 Skill 详情失败' : '选择一个 Skill，或新建、导入标准 package。')}</p>
+              {selectedId && <button type="button" disabled={busy} className={secondaryButtonClass}
+                onClick={() => selectSkill(selectedId)}>重试加载</button>}
+            </>}
           </div>
         ) : (
-          <div className="mx-auto max-w-5xl space-y-5">
+          <fieldset disabled={busy} className="mx-auto min-w-0 max-w-5xl space-y-5">
             <header className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
@@ -1078,7 +1114,7 @@ export default function SkillManager() {
                   <button
                     type="button"
                     onClick={save}
-                    disabled={busy || loading || (!creating && !contentDirty && !settingsDirty)}
+                    disabled={busy || (!creating && !contentDirty && !settingsDirty)}
                     className="h-9 inline-flex items-center justify-center gap-2 px-3 rounded-md bg-[var(--color-accent)] text-sm text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <Save size={15} />
@@ -1124,9 +1160,7 @@ export default function SkillManager() {
               ))}
             </nav>
 
-            {loading ? (
-              <div className="py-16 text-center text-sm text-[var(--color-text-secondary)]">正在加载 Skill...</div>
-            ) : activeTab === 'content' ? (
+            {activeTab === 'content' ? (
               <div className="space-y-5">
                 <section className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <label className="space-y-1">
@@ -1301,9 +1335,9 @@ export default function SkillManager() {
               </div>
             ) : activeTab === 'settings' ? (
               <div className="space-y-6">
-                {!creating && selectedId && <SkillAuthorization identifier={selectedId}
+                {!creating && selectedId && <SkillAuthorization key={selectedId} identifier={selectedId}
                   revision={typeof form.revision === 'number' ? form.revision : Number(form.revision) || undefined}
-                  onChanged={async () => { await loadCatalog(selectedId); await loadDetail(selectedId) }} />}
+                  onChanged={refreshAuthorization} />}
                 <section className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <label className="flex min-h-10 items-center gap-3 text-sm text-[var(--color-text)]">
                     <input
@@ -1475,7 +1509,7 @@ export default function SkillManager() {
                   </div>
                   <button
                     type="button"
-                    onClick={() => selectedId && loadVersions(selectedId)}
+                    onClick={() => { setMessage(''); void loadVersions(selectedId) }}
                     disabled={versionsLoading || busy}
                     className={secondaryButtonClass}
                   >
@@ -1520,7 +1554,7 @@ export default function SkillManager() {
                             <button
                               type="button"
                               onClick={() => rollback(version)}
-                              disabled={busy || version.healthy === false}
+                              disabled={busy || versionsLoading || versionsLoadedFor !== selectedId || version.healthy === false}
                               className={secondaryButtonClass}
                               title={version.healthy === false ? '该版本未通过健康检查' : '回滚到此版本'}
                             >
@@ -1550,7 +1584,7 @@ export default function SkillManager() {
                 </section>
               </div>
             )}
-          </div>
+          </fieldset>
         )}
       </main>
     </div>

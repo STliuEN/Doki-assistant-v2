@@ -1,305 +1,231 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Camera, Lock, Save, X, Eye, EyeOff } from 'lucide-react'
+import { KeyRound, LockKeyhole, Pencil, UserRound, X } from 'lucide-react'
 import * as Dialog from '@radix-ui/react-dialog'
 import { authApi, authErrorMessage } from '../api/auth'
+import { PasswordField, PhoneField } from '../layouts/AuthLayout'
 import { useUserStore } from '../stores/useUserStore'
 import type { UserInfo } from '../types/api'
 
-export default function Profile() {
-  const { t } = useTranslation()
-  const { userInfo, setUserInfo, token } = useUserStore()
-  const [editing, setEditing] = useState(false)
-  const [form, setForm] = useState({ username: '', email: '', phone: '', gender: '', bio: '' })
-  const [loading, setLoading] = useState(false)
-  const [message, setMessage] = useState('')
+function ownerOf(user: UserInfo | null) {
+  return user?.id || user?.user_id || user?.uuid
+}
 
-  const [pwdOpen, setPwdOpen] = useState(false)
-  const [pwdForm, setPwdForm] = useState({ oldPassword: '', newPassword: '', confirmPassword: '' })
-  const [showPwd, setShowPwd] = useState({ old: false, new: false, confirm: false })
-  const [pwdLoading, setPwdLoading] = useState(false)
-  const [pwdError, setPwdError] = useState('')
+function sameAccount(owner: string | undefined) {
+  const { token, userInfo } = useUserStore.getState()
+  return Boolean(token && owner && owner === ownerOf(userInfo))
+}
 
-  useEffect(() => {
-    if (token) {
-      authApi.getProfile().then((res) => {
-        const data = res as UserInfo | undefined
-        if (data) {
-          const info: UserInfo = {
-            username: data.username as string || '',
-            email: data.email as string || '',
-            phone: (data as unknown as { telephone?: string }).telephone || '',
-            gender: data.gender as string || '',
-            bio: data.bio as string || '',
-            id: data.id as string,
-            avatar: data.avatar as string,
-          }
-          setUserInfo(info)
-        }
-      }).catch(() => {})
-    }
-  }, [setUserInfo, token])
+function PasswordDialog({ owner, onSuccess }: { owner?: string, onSuccess: () => void }) {
+  const { t, i18n } = useTranslation()
+  const en = i18n.resolvedLanguage === 'en-US'
+  const [open, setOpen] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
 
-  useEffect(() => {
-    if (userInfo) {
-      setForm({
-        username: (userInfo.username as string) || '',
-        email: (userInfo.email as string) || '',
-        phone: (userInfo.phone as string) || '',
-        gender: (userInfo.gender as string) || '',
-        bio: (userInfo.bio as string) || '',
-      })
-    }
-  }, [userInfo])
-
-  const handleSave = async () => {
-    setLoading(true)
+  async function changePassword(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (busy || !sameAccount(owner)) return
+    const data = new FormData(event.currentTarget)
+    const oldPassword = String(data.get('old_password') ?? '')
+    const password = String(data.get('new_password') ?? '')
+    if (Array.from(password).length < 8) return setError(en ? 'Use at least 8 characters.' : '新密码至少需要 8 个字符。')
+    if (password === oldPassword) return setError(t('profile.samePassword'))
+    if (password !== data.get('confirm_password')) return setError(t('profile.passwordMismatch'))
+    setBusy(true)
+    setError('')
     try {
-      const payload = {
-        username: form.username || undefined,
-        telephone: form.phone || undefined,
-        gender: form.gender || undefined,
-        bio: form.bio || undefined,
-      }
-      const res = await authApi.updateProfile(payload)
-      const newToken = (res as { token?: string }).token
-      if (newToken) {
-        useUserStore.getState().setToken(newToken)
-      }
-      const userField = (res as { user?: Record<string, unknown> }).user
-      if (userField) {
-        const info: UserInfo = {
-          username: (userField.username as string) || form.username,
-          email: (userField.email as string) || form.email,
-          phone: (userField.telephone as string) || form.phone,
-          gender: String(userField.gender ?? form.gender),
-          bio: (userField.bio as string) || form.bio,
-        }
-        setUserInfo({ ...userInfo, ...info } as UserInfo)
-        setMessage(t('profile.save') + ' OK')
-      }
-      setEditing(false)
-    } catch {
-      setMessage('Error')
+      const result = await authApi.updatePassword(oldPassword, password)
+      if (!sameAccount(owner)) return
+      if (result.token) useUserStore.getState().setToken(result.token)
+      setOpen(false)
+      onSuccess()
+    } catch (err) {
+      setError(authErrorMessage(err, t('profile.passwordError')))
     } finally {
-      setLoading(false)
-      setTimeout(() => setMessage(''), 2000)
+      setBusy(false)
     }
   }
-
-  const handlePasswordChange = async () => {
-    const { oldPassword, newPassword, confirmPassword } = pwdForm
-    if (!oldPassword || !newPassword || !confirmPassword) {
-      setPwdError(t('common.fillAllFields'))
-      return
-    }
-    if (newPassword.length < 8) {
-      setPwdError(t('auth.passwordLength'))
-      return
-    }
-    if (newPassword === oldPassword) {
-      setPwdError(t('profile.samePassword'))
-      return
-    }
-    if (newPassword !== confirmPassword) {
-      setPwdError(t('profile.passwordMismatch'))
-      return
-    }
-    setPwdLoading(true)
-    setPwdError('')
-    try {
-      const res = await authApi.updatePassword(oldPassword, newPassword)
-      if (res.token) {
-        useUserStore.getState().setToken(res.token)
-      }
-      setPwdOpen(false)
-      setPwdForm({ oldPassword: '', newPassword: '', confirmPassword: '' })
-      setMessage(t('profile.passwordChanged'))
-      setTimeout(() => setMessage(''), 2000)
-    } catch (err: unknown) {
-      setPwdError(authErrorMessage(err, t('profile.passwordError')))
-    } finally {
-      setPwdLoading(false)
-    }
-  }
-
-  const fields = [
-    { key: 'username', label: t('profile.username') },
-    { key: 'email', label: t('profile.email'), type: 'email' },
-    { key: 'phone', label: t('profile.phone'), type: 'tel' },
-  ]
 
   return (
-    <div className="max-w-2xl mx-auto py-8 px-6">
-      <div className="flex items-center justify-between mb-6">
-        <h1 className="font-heading text-xl font-semibold text-[var(--color-text)]">{t('profile.title')}</h1>
-        {!editing ? (
-          <button onClick={() => setEditing(true)} className="px-4 py-2 text-sm rounded-md border border-[var(--color-border)] text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-secondary)] transition-colors">
-            {t('profile.edit')}
-          </button>
+    <Dialog.Root open={open} onOpenChange={(next) => {
+      if (!busy) { setOpen(next); setError('') }
+    }}>
+      <Dialog.Trigger className="quiet-action"><KeyRound size={16} />{t('profile.changePassword')}</Dialog.Trigger>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/40" />
+        <Dialog.Content className="account-dialog panel">
+          <div className="flex items-center justify-between">
+            <Dialog.Title className="font-heading text-lg">{t('profile.changePassword')}</Dialog.Title>
+            <Dialog.Close className="icon-action" disabled={busy} aria-label={t('profile.cancel')}><X size={17} /></Dialog.Close>
+          </div>
+          <Dialog.Description className="account-hint">
+            {en ? 'Use at least 8 characters. Other sessions will be signed out.' : '新密码至少需要 8 个字符。修改后，其他会话将退出登录。'}
+          </Dialog.Description>
+          <form onSubmit={changePassword} aria-busy={busy}>
+            <fieldset className="account-fields" disabled={busy}>
+              <PasswordField name="old_password" label={t('profile.oldPassword')} current />
+              <PasswordField name="new_password" label={t('profile.newPassword')} />
+              <PasswordField name="confirm_password" label={t('profile.confirmPassword')} />
+              {error && <p role="alert" className="account-error">{error}</p>}
+              <button className="primary-action" type="submit">{busy ? t('common.loading') : t('profile.changePassword')}</button>
+            </fieldset>
+          </form>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  )
+}
+
+export default function Profile() {
+  const { t, i18n } = useTranslation()
+  const en = i18n.resolvedLanguage === 'en-US'
+  const user = useUserStore((s) => s.userInfo)
+  const owner = ownerOf(user)
+  const [ready, setReady] = useState(false)
+  const [retry, setRetry] = useState(0)
+  const [editing, setEditing] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+
+  useEffect(() => {
+    if (!sameAccount(owner)) return
+    let active = true
+    authApi.getProfile().then((profile) => {
+      if (!active || !sameAccount(owner)) return
+      if (ownerOf(profile) !== owner) throw new Error()
+      useUserStore.getState().setUserInfo(profile)
+      setReady(true)
+    }).catch((err) => {
+      if (active && sameAccount(owner)) {
+        setError(authErrorMessage(err, en ? 'Could not load your profile.' : '无法加载最新资料。'))
+      }
+    })
+    return () => { active = false }
+  }, [owner, retry, en])
+
+  if (!user) return null
+  const fields = {
+    username: user.username,
+    telephone: user.phone ?? '',
+    gender: user.gender ?? '',
+    bio: user.bio ?? '',
+  }
+  const empty = en ? 'Not set' : '未填写'
+  const gender = fields.gender === '1' ? t('profile.male') : fields.gender === '2' ? t('profile.female') : fields.gender
+  const rows = [
+    [t('profile.username'), fields.username],
+    [t('profile.email'), user.email],
+    [t('profile.phone'), fields.telephone],
+    [t('profile.gender'), gender],
+    [t('profile.bio'), fields.bio],
+  ]
+
+  async function save(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (busy || !sameAccount(owner)) return
+    const data = new FormData(event.currentTarget)
+    const changes: Record<string, string | null> = {}
+    for (const [key, previous] of Object.entries(fields)) {
+      const raw = String(data.get(key) ?? '')
+      if (raw === previous) continue
+      const value = raw.trim()
+      if (key === 'username' && !value) return setError(en ? 'Enter a username.' : '请填写用户名。')
+      // The API leaves omitted fields unchanged. An explicit null clears optional fields.
+      if (value !== previous) changes[key] = value || null
+    }
+    setError('')
+    if (!Object.keys(changes).length) return setEditing(false)
+    setBusy(true)
+    try {
+      const result = await authApi.updateProfile(changes)
+      if (!sameAccount(owner)) return
+      if (!result.user || ownerOf(result.user) !== owner) throw new Error()
+      useUserStore.getState().setUserInfo(result.user)
+      setNotice(en ? 'Profile saved.' : '个人信息已保存。')
+      setEditing(false)
+    } catch (err) {
+      setError(authErrorMessage(err, en ? 'Could not save changes.' : '保存失败，请重试。'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="page-frame account-page">
+      <header className="page-top">
+        <div>
+          <p className="page-kicker"><UserRound size={15} />{en ? 'Account' : '账号管理'}</p>
+          <h1 className="page-title">{t('profile.title')}</h1>
+        </div>
+        {!editing && <PasswordDialog owner={owner} onSuccess={() => setNotice(t('profile.passwordChanged'))} />}
+      </header>
+
+      <section className="panel account-panel">
+        <div className="account-summary">
+          <span aria-hidden="true" className="account-initial">{Array.from(user.username)[0]?.toUpperCase()}</span>
+          <h2 className="font-heading text-lg min-w-0 flex-1">{user.username}</h2>
+          {!editing && <button type="button" className="quiet-action" disabled={!ready}
+            onClick={() => { setEditing(true); setNotice(''); setError('') }}>
+            <Pencil size={15} />{t('profile.edit')}
+          </button>}
+        </div>
+        {notice && <p role="status" className="account-success">{notice}</p>}
+        {!ready && (error ? (
+          <div className="flex gap-3 items-center">
+            <p className="account-error" role="alert">{error}</p>
+            <button className="quiet-action" onClick={() => { setError(''); setRetry(retry + 1) }}>{t('common.retry')}</button>
+          </div>
+        ) : <p role="status" className="account-hint">{t('common.loading')}</p>)}
+        {editing ? (
+          <form onSubmit={save} aria-busy={busy}>
+            <fieldset className="account-fields account-grid" disabled={busy}>
+              <div className="account-field">
+                <label htmlFor="username">{t('profile.username')}</label>
+                <input id="username" name="username" autoComplete="username" required maxLength={150} defaultValue={fields.username} />
+              </div>
+              <div className="account-field">
+                <label htmlFor="email">{t('profile.email')}</label>
+                <input id="email" readOnly value={user.email} aria-describedby="email-note" />
+                <small id="email-note" className="flex items-center gap-1"><LockKeyhole size={12} />
+                  {en ? 'Your sign-in email is read-only.' : '登录邮箱仅供查看。'}
+                </small>
+              </div>
+              <PhoneField initial={fields.telephone} />
+              <div className="account-field">
+                <label htmlFor="gender">{t('profile.gender')}</label>
+                <select id="gender" name="gender" defaultValue={fields.gender}>
+                  <option value="">{empty}</option>
+                  <option value="1">{t('profile.male')}</option>
+                  <option value="2">{t('profile.female')}</option>
+                  {fields.gender && !['1', '2'].includes(fields.gender) && <option value={fields.gender}>{fields.gender}</option>}
+                </select>
+              </div>
+              <div className="account-field col-span-full">
+                <label htmlFor="bio">{t('profile.bio')}</label>
+                <textarea id="bio" name="bio" rows={4} maxLength={4096} defaultValue={fields.bio} />
+              </div>
+              {error && <p className="account-error col-span-full" role="alert">{error}</p>}
+              <div className="col-span-full flex justify-end gap-3">
+                <button className="quiet-action" type="button" onClick={() => { setEditing(false); setError('') }}>
+                  {t('profile.cancel')}
+                </button>
+                <button className="primary-action" type="submit">{busy ? t('common.loading') : t('profile.save')}</button>
+              </div>
+            </fieldset>
+          </form>
         ) : (
-          <div className="flex gap-2">
-            <button onClick={() => setEditing(false)} className="px-4 py-2 text-sm rounded-md border border-[var(--color-border)] text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-secondary)] transition-colors">
-              <X size={14} className="inline mr-1" />{t('profile.cancel')}
-            </button>
-            <button onClick={handleSave} disabled={loading} className="px-4 py-2 text-sm rounded-md bg-[var(--color-accent)] text-white hover:bg-blue-700 disabled:opacity-50 transition-colors">
-              <Save size={14} className="inline mr-1" />{t('profile.save')}
-            </button>
-          </div>
+          <dl className="account-grid">
+            {rows.map(([label, value]) => (
+              <div key={label} className="last:col-span-full">
+                <dt>{label}</dt>
+                <dd className="whitespace-pre-wrap">{value || <span className="account-hint">{empty}</span>}</dd>
+              </div>
+            ))}
+          </dl>
         )}
-      </div>
-
-      {message && (
-        <div className="mb-4 px-4 py-2 rounded-md text-sm bg-[var(--color-success-bg)] text-[var(--color-success)]">{message}</div>
-      )}
-
-      <div className="bg-[var(--color-card)] rounded-lg border border-[var(--color-border)] divide-y divide-[var(--color-divider)]">
-        <div className="flex items-center gap-4 p-6">
-          <div className="relative w-16 h-16 rounded-full bg-[var(--color-accent-bg)] flex items-center justify-center text-[var(--color-accent)] text-xl font-medium">
-            {userInfo?.username ? (userInfo.username as string)[0].toUpperCase() : '?'}
-            {editing && (
-              <div className="absolute inset-0 rounded-full bg-black/30 flex items-center justify-center cursor-pointer">
-                <Camera size={18} className="text-white" />
-              </div>
-            )}
-          </div>
-          <div>
-            <p className="text-sm font-medium text-[var(--color-text)]">{userInfo?.username as string}</p>
-            <p className="text-xs text-[var(--color-text-tertiary)]">{userInfo?.email as string}</p>
-          </div>
-        </div>
-
-        {fields.map(({ key, label, type = 'text' }) => (
-          <div key={key} className="flex items-center justify-between px-6 py-4">
-            <span className="text-sm text-[var(--color-text-secondary)]">{label}</span>
-            {editing ? (
-              <input
-                type={type}
-                value={form[key as keyof typeof form]}
-                onChange={(e) => setForm((f) => ({ ...f, [key]: e.target.value }))}
-                className="w-48 px-3 py-1.5 text-sm rounded-md border border-[var(--color-border)] bg-[var(--color-bg)] text-[var(--color-text)] focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]"
-              />
-            ) : (
-              <span className="text-sm text-[var(--color-text)]">{form[key as keyof typeof form] || '-'}</span>
-            )}
-          </div>
-        ))}
-
-        <div className="px-6 py-4">
-          <div className="flex items-start justify-between">
-            <span className="text-sm text-[var(--color-text-secondary)]">{t('profile.gender')}</span>
-            {editing ? (
-              <div className="flex gap-3">
-                {[1, 2].map((g) => (
-                  <label key={g} className="flex items-center gap-1.5 cursor-pointer">
-                    <input
-                      type="radio"
-                      name="gender"
-                      value={g}
-                      checked={Number(form.gender) === g}
-                      onChange={(e) => setForm((f) => ({ ...f, gender: e.target.value }))}
-                      className="text-[var(--color-accent)]"
-                    />
-                    <span className="text-sm text-[var(--color-text)]">{t(`profile.${g === 1 ? 'male' : 'female'}`)}</span>
-                  </label>
-                ))}
-              </div>
-            ) : (
-              <span className="text-sm text-[var(--color-text)]">{form.gender ? t(`profile.${Number(form.gender) === 1 ? 'male' : 'female'}`) : '-'}</span>
-            )}
-          </div>
-        </div>
-
-        <div className="px-6 py-4">
-          <div className="flex items-start justify-between">
-            <span className="text-sm text-[var(--color-text-secondary)]">{t('profile.bio')}</span>
-            {editing ? (
-              <textarea
-                value={form.bio}
-                onChange={(e) => setForm((f) => ({ ...f, bio: e.target.value }))}
-                rows={3}
-                className="w-48 px-3 py-1.5 text-sm rounded-md border border-[var(--color-border)] bg-[var(--color-bg)] text-[var(--color-text)] focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)] resize-none"
-              />
-            ) : (
-              <span className="text-sm text-[var(--color-text)] max-w-48 text-right">{form.bio || '-'}</span>
-            )}
-          </div>
-        </div>
-      </div>
-
-      <button
-        onClick={() => { setPwdOpen(true); setPwdError('') }}
-        className="mt-6 flex items-center gap-2 px-4 py-2 text-sm rounded-md border border-[var(--color-border)] text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-secondary)] transition-colors"
-      >
-        <Lock size={14} />
-        {t('profile.changePassword')}
-      </button>
-
-      <Dialog.Root open={pwdOpen} onOpenChange={(open) => { setPwdOpen(open); if (!open) setPwdError('') }}>
-        <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 bg-black/40" />
-          <Dialog.Content className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-[var(--color-card)] rounded-lg shadow-xl p-6 w-[420px] max-w-[90vw]">
-            <div className="flex items-center justify-between mb-5">
-              <Dialog.Title className="text-base font-medium text-[var(--color-text)]">
-                {t('profile.changePassword')}
-              </Dialog.Title>
-              <Dialog.Close className="text-[var(--color-text-tertiary)] hover:text-[var(--color-text)]">
-                <X size={16} />
-              </Dialog.Close>
-            </div>
-
-            {pwdError && (
-              <div className="mb-4 px-4 py-2 rounded-md text-sm bg-[var(--color-danger-bg)] text-[var(--color-danger)]">
-                {pwdError}
-              </div>
-            )}
-
-            <div className="space-y-4">
-              {(['oldPassword', 'newPassword', 'confirmPassword'] as const).map((field) => (
-                <div key={field} className="space-y-1.5">
-                  <label className="block text-sm text-[var(--color-text-secondary)]">
-                    {field === 'oldPassword' ? t('profile.oldPassword') : field === 'newPassword' ? t('profile.newPassword') : t('profile.confirmPassword')}
-                  </label>
-                  <div className="relative">
-                    <input
-                      type={showPwd[field === 'oldPassword' ? 'old' : field === 'newPassword' ? 'new' : 'confirm'] ? 'text' : 'password'}
-                      value={pwdForm[field]}
-                      onChange={(e) => setPwdForm((f) => ({ ...f, [field]: e.target.value }))}
-                      className="w-full px-4 py-2.5 pr-10 rounded-md border border-[var(--color-border)] bg-[var(--color-bg)] text-sm text-[var(--color-text)] focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)] focus:border-transparent transition-colors"
-                      placeholder={field === 'oldPassword' ? t('profile.oldPassword') : field === 'newPassword' ? t('profile.newPassword') : t('profile.confirmPassword')}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPwd((s) => ({ ...s, [field === 'oldPassword' ? 'old' : field === 'newPassword' ? 'new' : 'confirm']: !showPwd[field === 'oldPassword' ? 'old' : field === 'newPassword' ? 'new' : 'confirm'] }))}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--color-text-tertiary)] hover:text-[var(--color-text-secondary)]"
-                    >
-                      {showPwd[field === 'oldPassword' ? 'old' : field === 'newPassword' ? 'new' : 'confirm'] ? <EyeOff size={16} /> : <Eye size={16} />}
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            <div className="flex justify-end gap-3 mt-6">
-              <Dialog.Close className="px-4 py-2 text-sm rounded-md border border-[var(--color-border)] text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-secondary)] transition-colors">
-                {t('profile.cancel')}
-              </Dialog.Close>
-              <button
-                onClick={handlePasswordChange}
-                disabled={pwdLoading}
-                className="flex items-center gap-2 px-4 py-2 text-sm rounded-md bg-[var(--color-accent)] text-white hover:bg-blue-700 disabled:opacity-50 transition-colors"
-              >
-                {pwdLoading ? (
-                  <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                ) : (
-                  <Lock size={14} />
-                )}
-                {t('profile.changePassword')}
-              </button>
-            </div>
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
+      </section>
     </div>
   )
 }

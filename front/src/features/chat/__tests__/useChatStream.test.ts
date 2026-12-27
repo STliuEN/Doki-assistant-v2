@@ -113,6 +113,7 @@ describe('useChatStream', () => {
 
   it('flushes buffered response before error events', async () => {
     const error = vi.fn()
+    const done = vi.fn()
     mockFetchChunks([
       sse({ type: 'response', content: 'partial', session_id: 'sess-3' }),
       sse({ type: 'error', content: 'boom', session_id: 'sess-3' }),
@@ -124,11 +125,12 @@ describe('useChatStream', () => {
       await hook.result.current.runStream({
         url: '/api/chat/agent/',
         body: {},
-        handlers: { onError: error },
+        handlers: { onError: error, onDone: done },
       })
     })
 
     expect(error).toHaveBeenCalledWith('boom')
+    expect(done).not.toHaveBeenCalled()
     expect(getMessages()).toEqual([{ role: 'assistant', content: 'partial' }])
   })
 

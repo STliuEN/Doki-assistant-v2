@@ -63,7 +63,7 @@ export default function WorkbenchSettings() {
       <h2 className="mb-5 flex items-center gap-2 text-base font-semibold">
         <SlidersHorizontal size={17} />{t('workbench.title')}
       </h2>
-      <fieldset className="space-y-5" disabled={state === 'saving'}>
+      <fieldset className="min-w-0 space-y-5" disabled={state === 'saving'}>
         <div className="grid gap-4 sm:grid-cols-2">
           <label>{t('workbench.home')}
             <select className={field} value={draft.home} onChange={event => update({ home: event.target.value as ModuleId })}>
@@ -87,7 +87,7 @@ export default function WorkbenchSettings() {
             {draft.order.map((id, index) => {
               const linked = id === 'sessions' && !enabled(draft, 'chat')
               return (
-                <div key={id} className="flex items-center gap-3 py-2">
+                <div key={id} className="module-row flex items-center gap-3 py-2">
                   <div className="flex-1">
                     {label(id)}
                     {linked && <p className="text-xs text-[var(--color-text-secondary)]">{t('workbench.chatRequired')}</p>}
@@ -147,7 +147,7 @@ export default function WorkbenchSettings() {
             </select>
           </label>
         </div>
-        <div className="flex flex-wrap items-center justify-end gap-3 border-t border-[var(--color-border)] pt-4">
+        <div data-dirty={dirty} className="preferences-actions flex flex-wrap items-center justify-end gap-3 border-t border-[var(--color-border)] pt-4">
           {state === 'saved' && <span role="status" className="mr-auto flex items-center gap-1"><Check size={15} />{t('workbench.saved')}</span>}
           {state === 'failed' && <span role="alert" className="mr-auto text-[var(--color-danger)]">{t('workbench.failed')}</span>}
           <button type="button" disabled={!dirty} onClick={() => { setDraft(config); setState('idle') }}

@@ -1,51 +1,49 @@
 import { useTranslation } from 'react-i18next'
-import { GitFork } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { ArrowUpRight, BookOpen, ExternalLink, Languages, Library, MessagesSquare, Music, SlidersHorizontal } from 'lucide-react'
+import DokiMark from '../components/common/DokiMark'
+import '../layouts/account.css'
 
 export default function AboutUs() {
   const { t } = useTranslation()
+  const features = [
+    [MessagesSquare, t('about.featureList.agent')],
+    [Languages, t('about.featureList.translate')],
+    [BookOpen, t('about.featureList.notesReview')],
+    [Library, t('about.featureList.rag')],
+    [SlidersHorizontal, t('about.featureList.skillsTools')],
+    [Music, t('nav.music')],
+  ] as const
 
   return (
-    <div className="max-w-2xl mx-auto py-8 px-6">
-      <h1 className="font-heading text-xl font-semibold text-[var(--color-text)] mb-6">{t('about.title')}</h1>
-
-      <div className="bg-[var(--color-card)] rounded-lg border border-[var(--color-border)] p-6 space-y-6">
-        <p className="text-sm text-[var(--color-text-secondary)] leading-relaxed">
-          {t('about.description')}
-        </p>
-
-        <div>
-          <h3 className="text-sm font-medium text-[var(--color-text)] mb-3">{t('about.techStack')}</h3>
-          <div className="flex flex-wrap gap-2">
-            {['React', 'FastAPI', 'LangChain', 'Ollama', 'MySQL', 'Redis', 'ChromaDB'].map((tech) => (
-              <span key={tech} className="px-2.5 py-1 text-xs rounded-full bg-[var(--color-accent-bg)] text-[var(--color-accent)]">
-                {tech}
-              </span>
-            ))}
-          </div>
+    <div className="page-frame account-page">
+      <header className="page-top">
+        <h1 className="page-title">{t('about.title')}</h1>
+        <a href="https://github.com/STliuEN/Doki-assistant-v2" target="_blank" rel="noopener noreferrer"
+          className="quiet-action">{t('about.github')} <ExternalLink size={15} /></a>
+      </header>
+      <section className="panel account-panel">
+        <div className="flex items-center gap-3">
+          <DokiMark size={48} />
+          <h2 className="font-heading text-2xl">{t('app.name')}</h2>
         </div>
-
-        <div>
-          <h3 className="text-sm font-medium text-[var(--color-text)] mb-3">{t('about.features')}</h3>
-          <ul className="space-y-2">
-            {['agent', 'translate', 'skillsTools', 'notesReview', 'rag'].map((key) => (
-              <li key={key} className="flex items-center gap-2 text-sm text-[var(--color-text-secondary)]">
-                <span className="w-1.5 h-1.5 rounded-full bg-[var(--color-accent)]" />
-                {t(`about.featureList.${key}`)}
-              </li>
-            ))}
-          </ul>
-        </div>
-
-        <a
-          href="https://github.com/STliuEN/Doki-assistant-v2"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="flex items-center gap-2 text-sm text-[var(--color-accent)] hover:underline"
-        >
-          <GitFork size={16} />
-          {t('about.github')}
-        </a>
-      </div>
+        <p className="account-description">{t('about.description')}</p>
+        <Link className="primary-action" to="/settings">{t('nav.settings')} <ArrowUpRight size={16} /></Link>
+        <h3 className="account-section font-heading">{t('about.features')}</h3>
+        <ul className="account-grid">
+          {features.map(([Icon, title]) => (
+            <li key={title} className="flex items-center gap-3">
+              <Icon aria-hidden="true" className="shrink-0 text-[var(--color-accent)]" size={18} />{title}
+            </li>
+          ))}
+        </ul>
+        <h3 className="account-section font-heading">{t('about.techStack')}</h3>
+        <ul className="flex flex-wrap gap-2">
+          {['React', 'FastAPI', 'LangChain', 'Ollama', 'MySQL', 'Redis', 'ChromaDB'].map((tech) => (
+            <li key={tech} className="rounded-lg px-3 py-1 text-xs bg-[var(--color-bg-secondary)]">{tech}</li>
+          ))}
+        </ul>
+      </section>
     </div>
   )
 }

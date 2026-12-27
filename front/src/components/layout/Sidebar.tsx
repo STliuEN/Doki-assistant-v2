@@ -1,135 +1,75 @@
 import { NavLink, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import {
-  Columns2,
-  FileText,
-  History,
-  Info,
-  Languages,
-  Library,
-  LogOut,
-  MessageSquare,
-  Music2,
-  NotebookTabs,
-  Settings,
-  SlidersHorizontal,
-  User,
-  Wrench,
+  PanelLeftClose, PanelLeftOpen, FileText, History, Info, Languages, Library, LogOut, MessageSquare,
+  AudioLines, NotebookTabs, Settings, SlidersHorizontal, Wrench, Blocks, X, Moon, Sun, type LucideIcon,
 } from 'lucide-react'
 import { useUserStore } from '../../stores/useUserStore'
+import { useThemeStore } from '../../stores/useThemeStore'
 import { useWorkbench, visible } from '../../features/workbench/context'
 import { authApi } from '../../api/auth'
+import DokiMark from '../common/DokiMark'
 
 const icons = {
-  chat: MessageSquare, translate: Languages, sessions: History, skills: Wrench,
-  tools: SlidersHorizontal, memory: NotebookTabs, notes: FileText, knowledge: Library, music: Music2,
+  chat: MessageSquare, translate: Languages, sessions: History, skills: Blocks,
+  tools: Wrench, memory: NotebookTabs, notes: FileText, knowledge: Library, music: AudioLines,
 }
-
-const bottomItems = [
-  { path: '/profile', icon: User, labelKey: 'nav.profile' },
-  { path: '/model-settings', icon: SlidersHorizontal, labelKey: 'nav.modelSettings' },
-  { path: '/settings', icon: Settings, labelKey: 'nav.settings' },
-  { path: '/about', icon: Info, labelKey: 'nav.about' },
-]
 
 interface SidebarProps {
   collapsed: boolean
   onToggle: () => void
+  onClose?: () => void
 }
 
-export default function Sidebar({ collapsed, onToggle }: SidebarProps) {
+export default function Sidebar({ collapsed, onToggle, onClose }: SidebarProps) {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const { config } = useWorkbench()
-  const logout = useUserStore((s) => s.logout)
+  const logout = useUserStore(s => s.logout)
+  const username = useUserStore(s => s.userInfo?.username) || t('nav.profile')
+  const { theme, toggleTheme } = useThemeStore()
+  const toggle = t(collapsed ? 'nav.expand' : 'nav.collapse')
+  const mode = t(theme === 'dark' ? 'settings.light' : 'settings.dark')
+  const ToggleIcon = onClose ? X : collapsed ? PanelLeftOpen : PanelLeftClose
 
-  const navLabel = (key: string) => t(key)
-
-  const handleLogout = async () => {
-    try {
-      await authApi.logout()
-    } catch {
-      // ignore
+  async function signOut() {
+    try { await authApi.logout() } finally {
+      logout()
+      navigate('/login', { replace: true })
     }
-    logout()
-    navigate('/login')
+  }
+
+  function link(path: string, Icon: LucideIcon) {
+    const label = t(path === 'model-settings' ? 'nav.modelSettings' : 'nav.' + path)
+    return (
+      <NavLink key={path} to={'/' + path} onClick={onClose} className="rail-link" title={collapsed ? label : undefined} aria-label={label}>
+        <Icon size={18} strokeWidth={1.8} />{!collapsed && <span>{label}</span>}
+      </NavLink>
+    )
   }
 
   return (
-    <aside
-      className={`flex flex-col border-r border-[var(--color-border)] bg-[var(--color-card)] shrink-0 transition-all duration-300 ${
-        collapsed ? 'w-16' : 'w-60'
-      }`}
-    >
-      <div className="flex items-center justify-between px-5 h-16">
-        {!collapsed && (
-          <h1 className="font-heading text-lg font-semibold text-[var(--color-text)] truncate">
-            {t('app.name')}
-          </h1>
-        )}
-        <button
-          onClick={onToggle}
-          className="p-1.5 rounded-md text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-secondary)] hover:text-[var(--color-text)] transition-colors"
-          title={collapsed ? t('nav.expand') : t('nav.collapse')}
-        >
-          <Columns2 size={18} className={`transition-transform duration-300 ${collapsed ? 'rotate-180' : ''}`} />
-        </button>
+    <aside className={'doki-rail' + (collapsed ? ' compact' : '') + (onClose ? ' mobile' : '')}>
+      <div className="flex h-16 shrink-0 items-center justify-between px-1">
+        {!collapsed && <div className="flex items-center gap-2 px-1"><DokiMark /><strong className="text-[22px] tracking-tight">Doki</strong></div>}
+        <button className="icon-action" title={toggle} aria-label={toggle} onClick={onToggle}><ToggleIcon size={18} /></button>
       </div>
-
-      <nav className="min-h-0 flex-1 overflow-y-auto px-3 space-y-1">
-        {visible(config).map(id => {
-          const path = '/' + id
-          const Icon = icons[id]
-          const labelKey = 'nav.' + id
-          return (
-            <NavLink
-              key={path}
-              to={path}
-              end={path === '/notes'}
-              className={({ isActive }) =>
-                `flex items-center gap-3 px-3 py-2.5 rounded-md text-sm transition-colors ${
-                  isActive
-                    ? 'bg-[var(--color-accent-bg)] text-[var(--color-accent)] font-medium'
-                    : 'text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-secondary)] hover:text-[var(--color-text)]'
-                } ${collapsed ? 'justify-center' : ''}`
-              }
-              title={collapsed ? navLabel(labelKey) : undefined}
-            >
-              <Icon size={18} />
-              {!collapsed && navLabel(labelKey)}
-            </NavLink>
-          )
-        })}
+      <nav className="flex-1 space-y-1 py-3" aria-label={t('workbench.title')}>
+        {!collapsed && <p className="rail-label">{t('workbench.title')}</p>}
+        {visible(config).map(id => link(id, icons[id]))}
       </nav>
-
-      <div className="shrink-0 px-3 py-3 border-t border-[var(--color-border)] space-y-1">
-        {bottomItems.map(({ path, icon: Icon, labelKey }) => (
-          <NavLink
-            key={path}
-            to={path}
-            className={({ isActive }) =>
-              `flex items-center gap-3 px-3 py-2.5 rounded-md text-sm transition-colors ${
-                isActive
-                  ? 'bg-[var(--color-accent-bg)] text-[var(--color-accent)] font-medium'
-                  : 'text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-secondary)] hover:text-[var(--color-text)]'
-              } ${collapsed ? 'justify-center' : ''}`
-            }
-            title={collapsed ? navLabel(labelKey) : undefined}
-          >
-            <Icon size={18} />
-            {!collapsed && navLabel(labelKey)}
-          </NavLink>
-        ))}
-        <button
-          onClick={handleLogout}
-          className={`flex items-center gap-3 px-3 py-2.5 rounded-md text-sm w-full text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-secondary)] hover:text-[var(--color-danger)] transition-colors ${
-            collapsed ? 'justify-center' : ''
-          }`}
-          title={collapsed ? t('nav.logout') : undefined}
-        >
-          <LogOut size={18} />
-          {!collapsed && t('nav.logout')}
-        </button>
+      <div className="space-y-1 border-t border-[var(--color-border)] py-3">
+        {link('model-settings', SlidersHorizontal)}
+        {link('settings', Settings)}
+        {link('about', Info)}
+      </div>
+      <div className="account-line">
+        <NavLink to="/profile" onClick={onClose} title={t('nav.profile')} aria-label={t('nav.profile')} className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg p-1 hover:bg-[var(--color-bg-tertiary)]">
+          <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[var(--color-accent-bg)] text-sm font-semibold text-[var(--color-accent)]">{Array.from(username)[0]?.toUpperCase()}</span>
+          {!collapsed && <span className="truncate text-sm font-medium">{username}</span>}
+        </NavLink>
+        <button className="icon-action" aria-label={mode} title={mode} onClick={toggleTheme}>{theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}</button>
+        <button className="icon-action" aria-label={t('nav.logout')} title={t('nav.logout')} onClick={() => void signOut().catch(() => {})}><LogOut size={17} /></button>
       </div>
     </aside>
   )

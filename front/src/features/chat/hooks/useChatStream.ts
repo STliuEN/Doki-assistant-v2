@@ -30,26 +30,28 @@ type RunStreamArgs = {
  * handleSend / handleConfirmAction / handleRegenerateMessage 共用本 hook，消除三处重复的 ref+rAF 机制。
  */
 export function useChatStream(setMessages: React.Dispatch<React.SetStateAction<Message[]>>) {
-  const { start, loading } = useSSE()
+  const { start, loading, abort } = useSSE()
   const contentRef = useRef('')
   const regeneratingMessageIdRef = useRef<number | null>(null)
   const rafRef = useRef<number | null>(null)
 
   const flushContent = useCallback(() => {
+    const targetId = regeneratingMessageIdRef.current
+    const content = contentRef.current
     setMessages((prev) => {
-      if (regeneratingMessageIdRef.current !== null) {
+      if (targetId !== null) {
         return prev.map((message) => (
-          message.id === regeneratingMessageIdRef.current
-            ? { ...message, content: contentRef.current }
+          message.id === targetId
+            ? { ...message, content }
             : message
         ))
       }
       const newMsgs = [...prev]
       const last = newMsgs[newMsgs.length - 1]
       if (last?.role === 'assistant') {
-        newMsgs[newMsgs.length - 1] = { ...last, content: contentRef.current }
+        newMsgs[newMsgs.length - 1] = { ...last, content }
       } else {
-        newMsgs.push({ role: 'assistant', content: contentRef.current })
+        newMsgs.push({ role: 'assistant', content })
       }
       return newMsgs
     })
@@ -104,5 +106,10 @@ export function useChatStream(setMessages: React.Dispatch<React.SetStateAction<M
     })
   }, [start, scheduleFlush, cancelRaf, flushContent])
 
-  return { runStream, loading, formatThinkingDetail }
+  const cancel = useCallback(() => {
+    abort()
+    cancelRaf()
+  }, [abort, cancelRaf])
+
+  return { runStream, loading, formatThinkingDetail, cancel }
 }

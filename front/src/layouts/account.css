@@ -1,0 +1,73 @@
+.auth-page {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: 24px 16px;
+  background: radial-gradient(ellipse 65% 75% at 50% 12%, var(--color-accent-bg), transparent), var(--color-bg);
+}
+.auth-card {
+  width: min(100%, 428px);
+  min-width: 0;
+  padding: clamp(22px, 5vw, 36px);
+  box-shadow: var(--surface-shadow);
+}
+.auth-brand { display: flex; align-items: center; gap: 8px; margin-bottom: 24px; font-size: 19px }
+.auth-card h1 { margin-bottom: 22px }
+.auth-switch { text-align: center; margin-top: 20px; color: var(--color-text-secondary); font-size: 14px }
+.auth-switch a { color: var(--color-accent); font-weight: 600; padding: 6px 2px }
+.auth-switch a:hover { text-decoration: underline }
+.account-page.page-frame { max-width: 922px }
+.account-panel { padding: clamp(18px, 4cqw, 34px); font-size: 14px }
+.account-summary { display: flex; gap: 14px; align-items: center; padding-bottom: 22px; margin-bottom: 22px; border-bottom: 1px solid var(--color-border-light) }
+.account-initial { flex: none; display: grid; place-items: center; color: var(--color-accent); background: var(--color-accent-bg); width: 52px; height: 52px; border-radius: 50%; font-size: 22px; font-weight: 600 }
+.account-description { color: var(--color-text-secondary); line-height: 1.85; max-width: 68ch; margin-block: 18px }
+.account-section { font-size: 16px; margin: 24px 0 16px; padding-top: 24px; border-top: 1px solid var(--color-border-light) }
+.account-dialog {
+  position: fixed;
+  z-index: 51;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(420px, calc(100% - 32px));
+  max-height: 90dvh;
+  overflow: auto;
+  padding: 24px;
+  box-shadow: var(--surface-shadow);
+}
+.account-dialog .account-hint { margin: 6px 0 20px }
+.account-fields { min-width: 0; display: grid; gap: 16px; font-size: 14px }
+.account-fields > .primary-action { min-height: 44px; margin-top: 4px }
+.account-fields:disabled, .account-summary button:disabled { opacity: .65 }
+.account-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 28px }
+.account-grid dt { font-size: 13px; margin-bottom: 5px; color: var(--color-text-secondary) }
+.account-grid dd { font-size: 15px }
+.account-field { min-width: 0; display: flex; flex-direction: column; gap: 6px }
+.account-field label { font-weight: 500 }
+.account-field :is(input, textarea, select) {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 9px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-bg);
+}
+.account-field :is(input, textarea, select):focus { border-color: var(--brand); outline: 3px solid var(--color-accent-bg) }
+.account-field input[readonly] { color: var(--color-text-secondary); background: var(--color-bg-secondary) }
+.account-field .account-password { position: relative }
+.account-field .account-password input { padding-right: 48px }
+.account-password .icon-action { position: absolute; right: 1px; top: 50%; transform: translateY(-50%); width: 42px; min-height: 42px }
+.account-fields small, .account-hint { color: var(--color-text-secondary); font-size: 13px; font-weight: 400 }
+.account-error, .account-success { padding: 10px 12px; font-size: 14px; border-radius: 10px; overflow-wrap: anywhere }
+.account-error { color: var(--color-danger); background: var(--color-danger-bg) }
+.account-success { color: var(--color-success); background: var(--color-success-bg); margin-bottom: 18px }
+@container (max-width: 610px) {
+  .account-grid { grid-template-columns: minmax(0, 1fr); gap: 16px }
+}
+@media (max-width: 610px) {
+  .account-field :is(input, textarea, select) { font-size: 16px }
+  .auth-card .account-fields { gap: 12px }
+  .auth-brand, .auth-card h1 { margin-bottom: 16px }
+}
