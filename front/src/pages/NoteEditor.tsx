@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import { ArrowLeft, Save, Trash2, Download, Link2, ListTree, FileText, Users, GraduationCap, BookOpen, ListTodo, BookMarked, Plus, GripVertical } from 'lucide-react'
 import TiptapEditor, { type TiptapEditorHandle } from '../components/TiptapEditor'
 import TagInput from '../components/common/TagInput'
+import { enabled, useWorkbench } from '../features/workbench/context'
 import { OutlinePanel, RelatedFragments } from '../features/notes'
 import { notesApi } from '../api/notes'
 import { noteTemplatesApi } from '../api/noteTemplates'
@@ -26,7 +27,6 @@ const CATEGORIES = [
   { label: '技术', value: 'project' },
   { label: '其他', value: 'other' },
 ]
-const DRAFT_KEY = 'note_draft'
 const TEMPLATE_ORDER_KEY = 'note_template_order'
 
 interface Draft {
@@ -52,10 +52,10 @@ const emptyTemplateForm: TemplateForm = {
   tags: '',
 }
 
-function draftField<T>(id: string | undefined, key: keyof Draft, fallback: T): T {
+function draftField<T>(draftKey: string, id: string | undefined, key: keyof Draft, fallback: T): T {
   if (id && id !== 'new') return fallback
   try {
-    const raw = localStorage.getItem(DRAFT_KEY)
+    const raw = localStorage.getItem(draftKey)
     if (!raw) return fallback
     return (JSON.parse(raw)?.[key] ?? fallback) as T
   } catch {
@@ -77,13 +77,16 @@ function saveTemplateOrder(ids: string[]) {
 }
 
 export default function NoteEditor() {
+  const { config, owner } = useWorkbench()
+  const draftKey = owner + ':note_draft'
+  const relatedEnabled = enabled(config, 'knowledge')
   const { id } = useParams()
   const navigate = useNavigate()
   const { t } = useTranslation()
-  const [title, setTitle] = useState(() => draftField<string>(id, 'title', ''))
-  const [content, setContent] = useState(() => draftField<string>(id, 'content', ''))
-  const [category, setCategory] = useState(() => draftField<string>(id, 'category', ''))
-  const [tags, setTags] = useState<string[]>(() => draftField<string[]>(id, 'tags', []))
+  const [title, setTitle] = useState(() => draftField<string>(draftKey, id, 'title', ''))
+  const [content, setContent] = useState(() => draftField<string>(draftKey, id, 'content', ''))
+  const [category, setCategory] = useState(() => draftField<string>(draftKey, id, 'category', ''))
+  const [tags, setTags] = useState<string[]>(() => draftField<string[]>(draftKey, id, 'tags', []))
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
   const [showDelete, setShowDelete] = useState(false)
@@ -137,10 +140,10 @@ export default function NoteEditor() {
   const autoSave = useCallback(() => {
     if (isNew) {
       const draft: Draft = { title, content, tags, category }
-      localStorage.setItem(DRAFT_KEY, JSON.stringify(draft))
+      localStorage.setItem(draftKey, JSON.stringify(draft))
       setSaveStatus('saved')
     }
-  }, [title, content, tags, category, isNew])
+  }, [title, content, tags, category, isNew, draftKey])
 
   useEffect(() => {
     if (!isNew) return
@@ -163,7 +166,7 @@ export default function NoteEditor() {
     try {
       if (isNew) {
         const res = await notesApi.create({ title, content, category: category || undefined, tags })
-        localStorage.removeItem(DRAFT_KEY)
+        localStorage.removeItem(draftKey)
         navigate(`/notes/${(res.data as Note).id}`, { replace: true })
       } else if (id) {
         await notesApi.update(id, { title, content, category, tags })
@@ -174,7 +177,7 @@ export default function NoteEditor() {
     } finally {
       setSaving(false)
     }
-  }, [category, content, id, isNew, navigate, tags, title])
+  }, [category, content, draftKey, id, isNew, navigate, tags, title])
 
   const handleDelete = async () => {
     if (!id) return
@@ -565,7 +568,7 @@ export default function NoteEditor() {
             <ListTree size={16} />
           </button>
           <span className="w-px h-5 bg-[var(--color-border-light)] mx-0.5" />
-          {!isNew && (
+          {relatedEnabled && !isNew && (
             <button
               onClick={() => setShowRelated((v) => !v)}
               className={`flex items-center justify-center w-8 h-8 rounded-lg transition-colors ${
@@ -679,7 +682,7 @@ export default function NoteEditor() {
           </div>
         </div>
 
-        {id && (
+        {relatedEnabled && id && (
           <RelatedFragments
             noteId={id}
             open={showRelated}

@@ -16,6 +16,7 @@ from app.agent.streaming import (
 from app.core.logger_handler import logger
 from app.core.rate_limit import rate_limit
 from app.core.success_response import success_response
+from app.core.workbench import current_workbench, require_enabled
 from app.db.db_config import get_db
 from app.rag.vector_store import CHROMA_PROJECTION_UNAVAILABLE_MESSAGE
 from app.schemas.api import ApiResponse
@@ -41,6 +42,7 @@ from app.skills.schema import SkillCatalogResponse
 from app.skills.service import SKILL_REGISTRY_STALE_MESSAGE, skill_service
 from app.utils.auth_utils import get_current_user_id, is_admin_user, security
 
+prompt_router = APIRouter(prefix="/api/chat", tags=["chat"])
 chat_router = APIRouter(prefix="/api/chat", tags=["chat"])
 
 SSE_HEADERS = {
@@ -66,7 +68,7 @@ CHROMA_PROJECTION_UNAVAILABLE_RESPONSE = {
 }
 
 
-@chat_router.get("/prompt-modes", response_model=ApiResponse[Any])
+@prompt_router.get("/prompt-modes", response_model=ApiResponse[Any])
 async def get_prompt_modes():
     return success_response(data=[
         {"value": value, "label": label}
@@ -83,11 +85,20 @@ async def get_chat_skills(
     _: str = Depends(get_current_user_id),
     db: AsyncSession = Depends(get_db),
 ):
+    require_enabled("skills")
     data = await skill_service.catalog(
         db,
         can_manage=False,
-        tools=skill_registry.tool_registry.public_catalog(),
+        tools=skill_registry.tool_registry.public_catalog(for_chat=True),
     )
+    allowed = {tool["id"] for tool in data["tools"]}
+    skills = []
+    for item in data["skills"]:
+        ids = [identifier for identifier in item["tool_ids"] if identifier in allowed]
+        if ids or not item["tool_ids"]:
+            skills.append({**item, "tool_ids": ids})
+    data["skills"] = skills
+    data["default_skill_ids"] = [item["id"] for item in skills if item["is_default"]]
     return success_response(data=data)
 
 
@@ -125,7 +136,7 @@ async def query_stream(
             model_config=plan.model_config,
             custom_tools=plan.tools,
             context_settings=request.context,
-            rag_retrieval_settings=request.rag_retrieval,
+            rag_retrieval_settings=request.rag_retrieval if current_workbench().enabled("knowledge") else None,
             run_id=plan.run_id,
             registry_revision=plan.registry_revision,
             custom_system_prompt=plan.system_prompt,
@@ -209,6 +220,7 @@ async def query_rag(
     _: None = Depends(rate_limit(limit=15, window=60)),
 ):
     """RAG 检索。"""
+    require_enabled("knowledge")
     response = await router_service.handle_rag_query(request.query, user_id, db)
     return success_response(data=RAGResponse(response=response))
 
@@ -220,6 +232,7 @@ async def get_session(
     router_service: SessionQueryService = Depends(get_session_query_service),
 ):
     """获取会话信息。"""
+    require_enabled("sessions")
     history = await router_service.handle_get_session(session_id, user_id)
     return success_response(data=SessionResponse(session_id=session_id, history=history))
 
@@ -282,7 +295,7 @@ async def regenerate_session_message_stream(
             model_config=plan.model_config,
             custom_tools=plan.tools,
             context_settings=request.context,
-            rag_retrieval_settings=request.rag_retrieval,
+            rag_retrieval_settings=request.rag_retrieval if current_workbench().enabled("knowledge") else None,
             run_id=plan.run_id,
             registry_revision=plan.registry_revision,
             custom_system_prompt=plan.system_prompt,
@@ -299,6 +312,7 @@ async def delete_session(
     router_service: SessionQueryService = Depends(get_session_query_service),
 ):
     """删除会话。"""
+    require_enabled("sessions")
     await router_service.handle_delete_session(session_id, user_id)
     return success_response(message=f"Session {session_id} deleted successfully")
 
@@ -309,6 +323,7 @@ async def get_all_sessions(
     router_service: SessionQueryService = Depends(get_session_query_service),
 ):
     """获取当前用户所有会话。"""
+    require_enabled("sessions")
     sessions = await router_service.handle_get_all_sessions(user_id)
     return success_response(data={"sessions": sessions})
 
@@ -320,6 +335,7 @@ async def get_user_sessions(
     router_service: SessionQueryService = Depends(get_session_query_service),
 ):
     """获取用户所有会话 ID。"""
+    require_enabled("sessions")
     session_ids = await router_service.handle_get_user_sessions(user_id, current_user_id)
     return success_response(data={"sessions": session_ids})
 
@@ -332,5 +348,6 @@ async def reorder_documents(
     _: None = Depends(rate_limit(limit=20, window=60)),
 ):
     """对文档进行重排序。"""
+    require_enabled("knowledge")
     sorted_docs = await router_service.handle_reorder(request.query, request.documents)
     return success_response(data=ReorderResponse(documents=sorted_docs))

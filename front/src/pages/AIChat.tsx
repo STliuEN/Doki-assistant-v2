@@ -8,9 +8,9 @@ import { sessionsApi } from '../api/sessions'
 import { useThemeStore } from '../stores/useThemeStore'
 import type { ModelConfig } from '../types/api'
 import { endpoints } from '../api/endpoints'
+import { enabled, useWorkbench } from '../features/workbench/context'
 import { useChatStream } from '../features/chat/hooks/useChatStream'
 import {
-  CHAT_MODEL_STORAGE_KEY,
   CHAT_PROMPT_STORAGE_KEY,
   CHAT_SKILLS_STORAGE_KEY,
   CHAT_CONTEXT_STORAGE_KEY,
@@ -34,6 +34,10 @@ import { ChatMarkdown } from '../features/chat/components/ChatMarkdown'
 
 export default function AIChat() {
   const { sessionId } = useParams()
+  const { owner, config } = useWorkbench()
+  const skillsEnabled = enabled(config, 'skills')
+  const retrievalEnabled = enabled(config, 'knowledge') && config.retrieval_tool && enabled(config, 'tools') && skillsEnabled
+  const lastSessionKey = owner + ':lastSessionId'
   const navigate = useNavigate()
   const { t } = useTranslation()
   const theme = useThemeStore((s) => s.theme)
@@ -56,31 +60,33 @@ export default function AIChat() {
   const [showContextPanel, setShowContextPanel] = useState(false)
   const [skillCatalogLoaded, setSkillCatalogLoaded] = useState(false)
   const [skillCatalogError, setSkillCatalogError] = useState('')
-  const [selectedModelId, setSelectedModelId] = useState(() => localStorage.getItem(CHAT_MODEL_STORAGE_KEY) || '')
-  const [selectedPromptType, setSelectedPromptType] = useState(() => localStorage.getItem(CHAT_PROMPT_STORAGE_KEY) || 'main_prompt')
-  const [selectedSkillIds, setSelectedSkillIds] = useState<string[]>(readSavedSkillIds)
-  const [contextSettings, setContextSettings] = useState<ContextSettings>(readSavedContextSettings)
-  const [ragRetrievalSettings, setRagRetrievalSettings] = useState<RagRetrievalSettings>(readSavedRagRetrievalSettings)
+  const [selectedModelId, setSelectedModelId] = useState(config.default_model_id ?? 'system-default')
+  const unavailableModel = selectedModelId !== 'system-default' && !modelConfigs.some(model => model.id === selectedModelId)
+  const [selectedPromptType, setSelectedPromptType] = useState(() => localStorage.getItem(owner + CHAT_PROMPT_STORAGE_KEY) || 'main_prompt')
+  const [selectedSkillIds, setSelectedSkillIds] = useState<string[]>(() => skillsEnabled ? readSavedSkillIds(owner) : [])
+  const [contextSettings, setContextSettings] = useState<ContextSettings>(() => readSavedContextSettings(owner))
+  const [ragRetrievalSettings, setRagRetrievalSettings] = useState<RagRetrievalSettings>(() => readSavedRagRetrievalSettings(owner))
   const [pendingConfirmation, setPendingConfirmation] = useState<PendingConfirmation | null>(null)
   const messagesEndRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     modelConfigApi.list().then((res) => {
       const list = res.data || []
-      setModelConfigs(list)
+      setModelConfigs(list.filter(model => model.is_active))
     }).catch(() => {})
     chatApi.promptModes().then((res) => {
       const list = res.data || []
       if (list.length > 0) setPromptModes(list)
     }).catch(() => {})
-    chatApi.skillCatalog().then((res) => {
+    if (!skillsEnabled) return
+    chatApi.skills().then((res) => {
       const catalog = res.data
       if (!catalog) return
       const nextSkills = catalog.skills || []
       const defaultSkillIds = catalog.default_skill_ids || []
       const validSkillIds = new Set(nextSkills.map((skill) => skill.id))
-      const hadSavedSkillSelection = localStorage.getItem(CHAT_SKILLS_STORAGE_KEY) !== null
-      const seenDefaultSkillIds = readSeenDefaultSkillIds()
+      const hadSavedSkillSelection = localStorage.getItem(owner + CHAT_SKILLS_STORAGE_KEY) !== null
+      const seenDefaultSkillIds = readSeenDefaultSkillIds(owner)
       const newDefaultSkillIds = defaultSkillIds.filter((id) => !seenDefaultSkillIds.includes(id))
       setSkills(nextSkills)
       setTools(catalog.tools || [])
@@ -92,7 +98,7 @@ export default function AIChat() {
         }
         return validCurrent.length > 0 ? validCurrent : defaultSkillIds
       })
-      localStorage.setItem(CHAT_DEFAULT_SKILLS_SEEN_STORAGE_KEY, JSON.stringify(defaultSkillIds))
+      localStorage.setItem(owner + CHAT_DEFAULT_SKILLS_SEEN_STORAGE_KEY, JSON.stringify(defaultSkillIds))
       setSkillCatalogError('')
       setSkillCatalogLoaded(true)
     }).catch((error) => {
@@ -100,27 +106,24 @@ export default function AIChat() {
       setSkillCatalogError('Skill 列表暂时不可用')
       setSkillCatalogLoaded(true)
     })
-  }, [])
+  }, [owner, skillsEnabled])
 
   useEffect(() => {
-    localStorage.setItem(CHAT_MODEL_STORAGE_KEY, selectedModelId)
-  }, [selectedModelId])
+    localStorage.setItem(owner + CHAT_PROMPT_STORAGE_KEY, selectedPromptType)
+  }, [owner, selectedPromptType])
 
   useEffect(() => {
-    localStorage.setItem(CHAT_PROMPT_STORAGE_KEY, selectedPromptType)
-  }, [selectedPromptType])
+    if (!skillsEnabled || !skillCatalogLoaded || skillCatalogError) return
+    localStorage.setItem(owner + CHAT_SKILLS_STORAGE_KEY, JSON.stringify(selectedSkillIds))
+  }, [owner, selectedSkillIds, skillCatalogError, skillCatalogLoaded, skillsEnabled])
 
   useEffect(() => {
-    localStorage.setItem(CHAT_SKILLS_STORAGE_KEY, JSON.stringify(selectedSkillIds))
-  }, [selectedSkillIds])
+    localStorage.setItem(owner + CHAT_CONTEXT_STORAGE_KEY, JSON.stringify(contextSettings))
+  }, [owner, contextSettings])
 
   useEffect(() => {
-    localStorage.setItem(CHAT_CONTEXT_STORAGE_KEY, JSON.stringify(contextSettings))
-  }, [contextSettings])
-
-  useEffect(() => {
-    localStorage.setItem(CHAT_RAG_RETRIEVAL_STORAGE_KEY, JSON.stringify(ragRetrievalSettings))
-  }, [ragRetrievalSettings])
+    localStorage.setItem(owner + CHAT_RAG_RETRIEVAL_STORAGE_KEY, JSON.stringify(ragRetrievalSettings))
+  }, [owner, ragRetrievalSettings])
 
   const toggleSkill = useCallback((skillId: string) => {
     setSelectedSkillIds((current) => (
@@ -155,15 +158,15 @@ export default function AIChat() {
 
   useEffect(() => {
     if (!sessionId) {
-      const lastId = sessionStorage.getItem('lastSessionId')
+      const lastId = sessionStorage.getItem(lastSessionKey)
       if (lastId) {
         navigate(`/chat/${lastId}`, { replace: true })
       }
     }
-  }, [sessionId, navigate])
+  }, [sessionId, navigate, lastSessionKey])
 
   const handleSend = useCallback(async (query: string) => {
-    if (!query.trim() || loading) return
+    if (!query.trim() || loading || unavailableModel) return
 
     const userMsg: Message = { role: 'user', content: query }
     setMessages((prev) => [...prev, userMsg])
@@ -183,7 +186,7 @@ export default function AIChat() {
         session_id: sessionId,
         prompt_type: selectedPromptType,
         context: contextSettings,
-        rag_retrieval: ragRetrievalSettings,
+        ...(retrievalEnabled ? { rag_retrieval: ragRetrievalSettings } : {}),
         skill_ids: selectedSkillIds,
         tool_ids: [],
         ...(selectedModelId ? { model_config_id: selectedModelId } : {}),
@@ -207,10 +210,10 @@ export default function AIChat() {
           }
         },
         onFirstResponse: () => setShowThinking(false),
-        onSessionId: (sid) => sessionStorage.setItem('lastSessionId', sid),
+        onSessionId: (sid) => sessionStorage.setItem(lastSessionKey, sid),
         onDone: (newSessionId) => {
           if (newSessionId) {
-            sessionStorage.setItem('lastSessionId', newSessionId)
+            sessionStorage.setItem(lastSessionKey, newSessionId)
           }
           if (newSessionId && newSessionId !== sessionId) {
             navigate(`/chat/${newSessionId}`, { replace: true })
@@ -223,7 +226,7 @@ export default function AIChat() {
         },
       },
     })
-  }, [contextSettings, loadSessionMessages, loading, ragRetrievalSettings, sessionId, selectedModelId, selectedPromptType, selectedSkillIds, runStream, navigate, formatThinkingDetail])
+  }, [unavailableModel, retrievalEnabled, lastSessionKey, contextSettings, loadSessionMessages, loading, ragRetrievalSettings, sessionId, selectedModelId, selectedPromptType, selectedSkillIds, runStream, navigate, formatThinkingDetail])
 
   const handleConfirmAction = useCallback(async (confirmed: boolean) => {
     const pending = pendingConfirmation
@@ -252,7 +255,7 @@ export default function AIChat() {
   }, [pendingConfirmation, loading, sessionId, runStream, loadSessionMessages])
 
   const handleRegenerateMessage = useCallback(async (message: Message) => {
-    if (!sessionId || !message.id || message.role !== 'assistant' || loading) return
+    if (!sessionId || !message.id || message.role !== 'assistant' || loading || unavailableModel) return
 
     setCurrentThinking('')
     setCurrentSteps([])
@@ -271,7 +274,7 @@ export default function AIChat() {
       body: {
         prompt_type: selectedPromptType,
         context: contextSettings,
-        rag_retrieval: ragRetrievalSettings,
+        ...(retrievalEnabled ? { rag_retrieval: ragRetrievalSettings } : {}),
         skill_ids: selectedSkillIds,
         tool_ids: [],
         ...(selectedModelId ? { model_config_id: selectedModelId } : {}),
@@ -294,7 +297,7 @@ export default function AIChat() {
         },
       },
     })
-  }, [contextSettings, runStream, loading, ragRetrievalSettings, selectedModelId, selectedPromptType, selectedSkillIds, sessionId, formatThinkingDetail])
+  }, [unavailableModel, retrievalEnabled, contextSettings, runStream, loading, ragRetrievalSettings, selectedModelId, selectedPromptType, selectedSkillIds, sessionId, formatThinkingDetail])
 
   const handleDeleteMessage = useCallback(async (message: Message) => {
     if (!sessionId || !message.id || loading) return
@@ -327,7 +330,7 @@ export default function AIChat() {
           <div className="max-w-3xl mx-auto flex justify-end">
             <button
               onClick={() => {
-                sessionStorage.removeItem('lastSessionId')
+                sessionStorage.removeItem(lastSessionKey)
                 setMessages([])
                 navigate('/chat')
               }}
@@ -511,7 +514,8 @@ export default function AIChat() {
                 onChange={(e) => setSelectedModelId(e.target.value)}
                 className="h-8 flex-1 min-w-0 px-2 rounded-md border border-[var(--color-border)] bg-[var(--color-bg)] text-xs text-[var(--color-text)]"
               >
-                <option value="">工程默认配置</option>
+                <option value="system-default">系统默认</option>
+                {unavailableModel && <option disabled value={selectedModelId}>{t('workbench.inactive')}</option>}
                 {modelConfigs.map((config) => (
                   <option key={config.id} value={config.id}>
                     {[config.provider, config.model_name].filter(Boolean).join(' / ') || '未命名模型'}
@@ -532,7 +536,7 @@ export default function AIChat() {
                 ))}
               </select>
             </div>
-            <div className="relative w-[92px] shrink-0">
+            {skillsEnabled && <div className="relative w-[92px] shrink-0">
               <button
                 type="button"
                 onClick={() => setShowToolPanel((value) => !value)}
@@ -600,7 +604,7 @@ export default function AIChat() {
                   )}
                 </div>
               )}
-            </div>
+            </div>}
             <div className="relative w-[88px] shrink-0">
               <button
                 type="button"
@@ -688,7 +692,7 @@ export default function AIChat() {
                     )}
                   </div>
 
-                  <div className="space-y-3 border-t border-[var(--color-border)] pt-3">
+                  {retrievalEnabled && <div className="space-y-3 border-t border-[var(--color-border)] pt-3">
                     <div className="flex items-center justify-between gap-2 text-xs">
                       <span className="font-medium text-[var(--color-text)]">RAG 检索</span>
                       <span className="text-[var(--color-text-secondary)]">控制检索与摘要数量</span>
@@ -748,7 +752,7 @@ export default function AIChat() {
                           { key: 'knowledge_k', label: '知识库', max: 20 },
                           { key: 'note_k', label: '笔记', max: 20 },
                           { key: 'summary_k', label: '摘要', max: 8 },
-                        ].map((item) => (
+                        ].filter(item => item.key !== 'note_k' || enabled(config, 'notes')).map((item) => (
                           <label key={item.key} className="block space-y-1 text-xs text-[var(--color-text-secondary)]">
                             <span>{item.label}</span>
                             <input
@@ -766,7 +770,7 @@ export default function AIChat() {
                         ))}
                       </div>
                     )}
-                  </div>
+                  </div>}
                 </div>
               )}
             </div>
@@ -815,7 +819,7 @@ export default function AIChat() {
             />
             <button
               onClick={() => handleSend(input)}
-              disabled={!input.trim() || loading}
+              disabled={!input.trim() || loading || unavailableModel}
               className="flex items-center justify-center w-10 h-10 rounded-lg bg-[var(--color-accent)] text-white hover:bg-blue-700 disabled:opacity-40 transition-colors shrink-0"
             >
               {loading ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}

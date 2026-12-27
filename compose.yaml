@@ -1,0 +1,145 @@
+name: doki-local
+
+x-db: &db
+  MYSQL_HOST: mysql
+  MYSQL_PORT: "3306"
+  MYSQL_DATABASE: doki_assistant
+  MYSQL_USER: doki_app
+  MYSQL_PASSWORD: ${DOKI_DB_PASSWORD:?Set DOKI_DB_PASSWORD}
+
+x-app: &app
+  <<: *db
+  ENV: production
+  DEBUG_MODE: "false"
+  CORS_ALLOWED_ORIGINS: ${DOKI_ORIGIN:?Set DOKI_ORIGIN}
+  AUTH_REFRESH_COOKIE_SECURE: ${DOKI_SECURE_COOKIE:-true}
+  AUTH_JWT_SECRET: ${DOKI_JWT_SECRET:?Set DOKI_JWT_SECRET}
+  MODEL_CONFIG_ENCRYPTION_KEY: ${DOKI_MODEL_KEY:?Set DOKI_MODEL_KEY}
+  REDIS_HOST: redis
+  REDIS_PORT: "6379"
+  REDIS_REQUIRED: "true"
+  RATE_LIMIT_ENABLED: "true"
+  SKILL_STORAGE_DIR: /srv/backend/data/skill_packages
+  SKILL_STORAGE_SHARED: "true"
+  LLM_TYPE: OPENAI_COMPATIBLE
+  OPENAI_COMPATIBLE_BASE_URL: ${DOKI_MODEL_URL:?Set DOKI_MODEL_URL}
+  OPENAI_COMPATIBLE_MODEL_NAME: ${DOKI_MODEL_NAME:?Set DOKI_MODEL_NAME}
+  OPENAI_COMPATIBLE_API_KEY: ${DOKI_MODEL_API_KEY:-}
+  DOKI_SQL_WORKER_ENABLED: "true"
+  OLLAMA_BASE_URL: ${DOKI_EMBEDDING_URL:-http://host.docker.internal:11434}
+  TEXT_EMBEDDING_MODEL_NAME: ${DOKI_EMBEDDING_MODEL:-qwen3-embedding:0.6b}
+
+x-health: &health
+  interval: 10s
+  timeout: 6s
+  retries: 8
+  start_period: 20s
+
+x-runtime: &runtime
+  image: ${DOKI_IMAGE_PREFIX:-doki-local}-api:${DOKI_PROFILE:-core}
+  pull_policy: never
+  init: true
+  security_opt: [no-new-privileges:true]
+  logging:
+    options: {max-size: "10m", max-file: "3"}
+
+services:
+  mysql:
+    image: mysql:8.0
+    environment:
+      MYSQL_DATABASE: doki_assistant
+      MYSQL_USER: doki_app
+      MYSQL_PASSWORD: ${DOKI_DB_PASSWORD:?Set DOKI_DB_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${DOKI_ROOT_PASSWORD:?Set DOKI_ROOT_PASSWORD}
+    volumes:
+      - database:/var/lib/mysql
+    healthcheck:
+      <<: *health
+      test: ["CMD-SHELL", "MYSQL_PWD=$$MYSQL_PASSWORD mysql -h 127.0.0.1 -u $$MYSQL_USER $$MYSQL_DATABASE -e 'SELECT 1'"]
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      <<: *health
+      test: ["CMD", "redis-cli", "ping"]
+    restart: unless-stopped
+
+  migrate:
+    <<: *runtime
+    environment: *db
+    command: ["alembic", "upgrade", "head"]
+    depends_on:
+      mysql: {condition: service_healthy}
+    restart: "no"
+
+  api:
+    <<: *runtime
+    build:
+      context: .
+      dockerfile: deploy/api.Dockerfile
+      target: ${DOKI_PROFILE:-core}
+      args:
+        REVISION: ${DOKI_REVISION:-local}
+    environment: *app
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+      redis: {condition: service_healthy}
+    volumes:
+      - images:/srv/backend/data/extracted_images
+      - skills:/srv/backend/data/skill_packages
+      - chroma:/srv/backend/data/chromadb
+    tmpfs: ["/tmp:size=512m,mode=1777"]
+    healthcheck:
+      <<: *health
+      test:
+        - CMD
+        - python
+        - -c
+        - |
+          import json, urllib.request
+          with urllib.request.urlopen("http://127.0.0.1:8000/health/ready", timeout=4) as response:
+              deps = json.load(response)["data"]["dependencies"]
+              raise SystemExit(0 if all(deps[k] == "ready" for k in ("mysql", "redis", "skill_storage")) else 1)
+    restart: unless-stopped
+
+  worker:
+    <<: *runtime
+    environment: *app
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    command: ["python", "-m", "app.jobs.worker"]
+    stop_grace_period: 45s
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    tmpfs: ["/tmp:size=128m,mode=1777"]
+    volumes:
+      - skills:/srv/backend/data/skill_packages
+    healthcheck:
+      <<: *health
+      test: ["CMD", "python", "-m", "app.jobs.worker", "--health"]
+    restart: unless-stopped
+
+  web:
+    image: ${DOKI_IMAGE_PREFIX:-doki-local}-web:local
+    build:
+      context: .
+      dockerfile: deploy/web.Dockerfile
+      args:
+        REVISION: ${DOKI_REVISION:-local}
+    ports: ["127.0.0.1:${DOKI_WEB_PORT:-18081}:8080"]
+    depends_on:
+      api: {condition: service_healthy}
+    read_only: true
+    tmpfs: ["/tmp:size=128m,mode=1777"]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      <<: *health
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health/live"]
+    restart: unless-stopped
+
+volumes:
+  database:
+  images:
+  skills:
+  chroma:

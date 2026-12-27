@@ -196,7 +196,7 @@ def prepare(destination, *, source_directory=None, empty_schema=False, restore_d
         if migrated.returncode:
             raise RuntimeError("Fresh empty schema migration failed; see empty-schema.log")
         revision = sql(name, private["password"], "SELECT version_num FROM alembic_version", private["username"], "doki_e4")
-        assert revision == "20260915_0011_e8_pending_actions"
+        assert revision == "20261216_0012_workbench"
         save(destination / "empty-schema.json", {"status": "passed", "revision": revision, "container": name})
     if not restore_data:
         save(destination / "restore.json", {

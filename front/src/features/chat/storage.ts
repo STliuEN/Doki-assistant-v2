@@ -7,15 +7,14 @@ import {
   type RagRetrievalSettings,
 } from './types'
 
-export const CHAT_MODEL_STORAGE_KEY = 'ai_chat_selected_model_id'
 export const CHAT_PROMPT_STORAGE_KEY = 'ai_chat_prompt_type'
 export const CHAT_SKILLS_STORAGE_KEY = 'ai_chat_skill_ids'
 export const CHAT_DEFAULT_SKILLS_SEEN_STORAGE_KEY = 'ai_chat_default_skill_ids_seen'
 export const CHAT_CONTEXT_STORAGE_KEY = 'ai_chat_context_settings'
 export const CHAT_RAG_RETRIEVAL_STORAGE_KEY = 'ai_chat_rag_retrieval_settings'
 
-export const readSavedContextSettings = (): ContextSettings => {
-  const saved = localStorage.getItem(CHAT_CONTEXT_STORAGE_KEY)
+export const readSavedContextSettings = (owner: string): ContextSettings => {
+  const saved = localStorage.getItem(owner + CHAT_CONTEXT_STORAGE_KEY)
   if (!saved) return defaultContextSettings
   try {
     const parsed = JSON.parse(saved) as Partial<ContextSettings>
@@ -35,8 +34,8 @@ export const readSavedContextSettings = (): ContextSettings => {
   }
 }
 
-export const readSavedRagRetrievalSettings = (): RagRetrievalSettings => {
-  const saved = localStorage.getItem(CHAT_RAG_RETRIEVAL_STORAGE_KEY)
+export const readSavedRagRetrievalSettings = (owner: string): RagRetrievalSettings => {
+  const saved = localStorage.getItem(owner + CHAT_RAG_RETRIEVAL_STORAGE_KEY)
   if (!saved) return defaultRagRetrievalSettings
   try {
     const parsed = JSON.parse(saved) as Partial<RagRetrievalSettings>
@@ -70,8 +69,8 @@ export const readStringArrayStorage = (key: string): string[] => {
   }
 }
 
-export const readSavedSkillIds = () => readStringArrayStorage(CHAT_SKILLS_STORAGE_KEY)
-export const readSeenDefaultSkillIds = () => readStringArrayStorage(CHAT_DEFAULT_SKILLS_SEEN_STORAGE_KEY)
+export const readSavedSkillIds = (owner: string) => readStringArrayStorage(owner + CHAT_SKILLS_STORAGE_KEY)
+export const readSeenDefaultSkillIds = (owner: string) => readStringArrayStorage(owner + CHAT_DEFAULT_SKILLS_SEEN_STORAGE_KEY)
 
 export const formatThinkingDetail = (stage: string, content = '', details?: Record<string, unknown>) => {
   const parts = [`${stage || 'thinking'}: ${content}`]

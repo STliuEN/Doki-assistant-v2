@@ -38,6 +38,8 @@
 
 ## 3. Doki 侧接入 `doki-rag-mcp`
 
+以下固定 owner 的方式只适合单人本机环境。通用 MCP 工具受「通用 MCP 工具」开关与既有授权控制，不能依靠内置检索的模块开关来限制外部服务。多用户部署请使用第 4 节按请求绑定身份的方式。
+
 Doki 工作台自身的 Agent 可通过本地 MCP 配置（`backend/app/config/mcp.local.yaml`，不入 Git）以 `stdio` 模式挂载 `doki-rag-mcp`：
 
 ```yaml
@@ -73,13 +75,17 @@ servers:
 ### 安全边界
 
 - **防越权**：`doki-rag-mcp` 的工具入参不暴露可由 LLM 填写的 `user_id`；单用户本地模式通过 `DOKI_RAG_OWNER_ID` 绑定，多用户部署时须由 Doki 宿主侧受信任认证上下文注入 owner。
-- **按需唤醒协同**：`doki-rag-mcp` 支持 `OPENAI_COMPATIBLE` Embedding（回环地址自动绕过系统代理），可与本地按需唤醒网关（如 `http://127.0.0.1:8088/v1`）无缝配合，闲置 0 显存、0 模型内存。
+- **模型选择**：查询向量由建库记录指定的 Ollama 模型生成。可选的 HyDE 和摘要功能使用独立的对话模型配置，不影响查询向量。
 
 ---
 
 ## 4. Doki Agent 内置检索开关
 
 第 3 节把 `doki-rag-mcp` 作为普通 MCP 工具挂给 Agent，owner 固定写在配置里。另一种方式是打开内置开关：Agent 自带的知识库检索工具 `rag_summary_tools` 改走 `doki-rag-mcp`，owner 按每次请求从认证上下文注入，适合多用户部署。实现见 [`backend/app/rag/mcp_bridge.py`](../backend/app/rag/mcp_bridge.py)。
+
+需要部署和账户两层配置。先在 API 所在主机启用连接器并指定项目路径，再到[系统设置 → 我的工作台](workbench.md)打开「检索工具」和「优先使用本机 doki-rag-mcp」，保存后生效。首次登录默认关闭本机连接器，即使服务器已经配置也需要用户主动选择。对话、Skill、工具库和相关工具授权必须有效。
+
+启用本机连接器后，可单独停用「知识库与内置 RAG」。若部署开关关闭、项目路径为空或用户未选中连接器，只有内置检索开启时该工具才可走内部路径。配置齐全只代表可尝试调用，实际可用性取决于本机进程、模型与投影状态。
 
 ### 环境变量（`backend/.env`）
 
@@ -91,14 +97,14 @@ servers:
 
 ### 调用行为
 
-- 每次检索都新起一个 `stdio` 子进程 `uv run --project <DOKI_RAG_MCP_PROJECT_DIR> --frozen doki-rag-mcp`，调用 `rag_search`（`top_k=6`，包含笔记，开启 BM25）。
-- 子进程只拿到这些环境变量：MCP SDK 默认继承的系统变量（如 `PATH`）、Doki 进程中 `MYSQL_*` 前缀的变量、`DOKI_CHROMA_PERSIST_DIRECTORY`、`DOKI_RAG_OWNER_ID`。Embedding 配置不通过环境变量传递，子进程从建库记录读取（见第 2 节）。
+- 每次检索都新起一个 `stdio` 子进程 `uv run --project <DOKI_RAG_MCP_PROJECT_DIR> --frozen doki-rag-mcp`，调用 `rag_search`（`top_k=6`，开启 BM25，`include_notes` 跟随账户的笔记启用状态，停用时明确传 `false`）。
+- 除 MCP SDK 默认继承的系统变量（如 `PATH`）外，Doki 只传入 `MYSQL_*`、`DOKI_CHROMA_PERSIST_DIRECTORY` 和 `DOKI_RAG_OWNER_ID`。查询 Embedding 配置从建库记录读取（见第 2 节）。
 - `DOKI_RAG_OWNER_ID` 取自当前认证用户，必须是规范的小写 UUID。缺少认证上下文，或模型传入的 `user_id` 与认证用户不一致时，工具直接返回错误，不发起检索。
 - `doki-rag-mcp` 返回 `status='degraded'` 时，工具把 `degraded_reason` 返回给 Agent；子进程启动失败或调用出错时返回“检索服务暂不可用”。两种情况都不会回退到内部检索。
 
 ### 前置条件
 
-- 检索面只读 E5 投影。Doki 需要设置 `E5_RAG_ENABLED=true`，并运行后台任务消费者（`E4_RUNNER_ENABLED=true` 或 `.\scripts\dev.ps1 --runner`），投影才会被构建。没有投影时返回 `rag_rebuild_in_progress`。
+- 检索面只读 E5 投影。建库时，Doki 需启用 `E5_RAG_ENABLED=true` 并运行已注册 `e5.rag.rebuild` 的任务消费者。普通 MySQL 直连模式下，单独使用 `--runner` 或独立笔记 Worker 都不会构建 E5 投影，详见[开发指南](development.md)。投影未就绪时返回 `rag_rebuild_in_progress`。
 - E5 投影目前只支持 Ollama Embedding。建库记录里 `base_url` 指向的 Ollama 需要在线，并且已安装记录的模型、digest 一致。重新拉取模型导致 digest 变化后返回 `rag_embedding_changed`，需要重建投影。
 
 ### 对应测试

@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import asyncio
 import hashlib
 import os
@@ -6,8 +8,8 @@ import threading
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-from langchain_chroma import Chroma
 from langchain_core.documents import Document
 from langchain_core.embeddings import Embeddings
 from sqlalchemy import select
@@ -21,9 +23,11 @@ from app.utils.config import chroma_config
 from app.utils.image_extractor import delete_image_directory, delete_user_all_images
 from app.utils.path_tool import get_abstract_path
 
-from .document_handler import DocumentProcessor
 from .md5_manager import MD5Store
 from .retrievers.hybrid_retriever import HybridRetriever
+
+if TYPE_CHECKING:
+    from langchain_chroma import Chroma
 
 
 def _clear_chroma_cache():
@@ -69,10 +73,7 @@ class _LazyEmbedding(Embeddings):
 
     def _get_model(self):
         from app.core.background_init import init_manager
-        model = init_manager.embed_model
-        if model is None:
-            raise RuntimeError("嵌入模型尚未初始化完成，请稍后重试")
-        return model
+        return init_manager.get_embedding()
 
     def embed_documents(self, texts):
         return self._get_model().embed_documents(texts)
@@ -144,6 +145,10 @@ class VectorStoreService:
             VectorStoreService._initialized = True
 
     def _init_chroma(self, persist_dir: str):
+        from langchain_chroma import Chroma
+
+        from .document_handler import DocumentProcessor
+
         self.persist_dir = persist_dir
         create_collections = self._preflight_existing_projection(persist_dir)
         self.vectors_store = Chroma(
@@ -367,6 +372,8 @@ class VectorStoreService:
 
     def _create_store(self, collection_name: str, embedding_config: EmbeddingConfigData) -> Chroma:
         embed_model = get_embedding_config_service().create_embedding_model(embedding_config)
+        from langchain_chroma import Chroma
+
         return Chroma(
             collection_name=collection_name,
             embedding_function=embed_model,
@@ -414,7 +421,10 @@ class VectorStoreService:
 
     async def reset_user_indexes(self, user_id: str, db=None):
         await self.get_user_rag_store(user_id, db=db, reset=True)
-        await self.get_user_notes_store(user_id, db=db, reset=True)
+        from app.core.workbench import current_workbench
+
+        if current_workbench().enabled("notes"):
+            await self.get_user_notes_store(user_id, db=db, reset=True)
 
     async def add_user_documents(self, user_id: str, documents: list[Document], db=None, ids: list[str] | None = None):
         store = await self.get_user_rag_store(user_id, db=db)

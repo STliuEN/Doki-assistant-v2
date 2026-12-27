@@ -1,13 +1,14 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { ArrowLeftRight, Clipboard, Eraser, FilePlus2, Loader2, Play, Send } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { ArrowLeftRight, Clipboard, Download, Eraser, FilePlus2, Loader2, Play, Send } from 'lucide-react'
 import { modelConfigApi } from '../api/modelConfig'
 import { notesApi } from '../api/notes'
 import { translateApi } from '../api/translate'
-import { useSSE } from '../hooks/useSSE'
+import { enabled, useWorkbench } from '../features/workbench/context'
 import type { ModelConfig } from '../types/api'
 
 type TranslateMode = 'document' | 'dialogue'
-type DialogueItem = {
+type TranslationInfo = { languages: string; model: string }
+type DialogueItem = TranslationInfo & {
   id: string
   source: string
   output: string
@@ -15,7 +16,6 @@ type DialogueItem = {
   error?: string
 }
 
-const TRANSLATE_MODEL_STORAGE_KEY = 'translate_selected_model_id'
 const languageOptions = ['中文', '日语', '英语', '韩语', '法语', '德语', '西班牙语', '俄语', '阿拉伯语']
 
 function modelLabel(config: ModelConfig): string {
@@ -24,24 +24,29 @@ function modelLabel(config: ModelConfig): string {
 
 function getErrorMessage(error: unknown): string {
   const data = (error as { response?: { data?: { message?: string } } })?.response?.data
-  return data?.message || '请求没有正常返回'
+  return data?.message || (error instanceof Error ? error.message : '请求没有正常返回')
 }
 
 export default function RealtimeTranslate() {
-  const documentSSE = useSSE()
+  const { config } = useWorkbench()
+  const [documentStatus, setDocumentStatus] = useState<'idle' | DialogueItem['status']>('idle')
+  const documentLoading = documentStatus === 'running'
   const [mode, setMode] = useState<TranslateMode>('dialogue')
   const [languageA, setLanguageA] = useState('中文')
   const [languageB, setLanguageB] = useState('日语')
   const [documentInput, setDocumentInput] = useState('')
   const [documentOutput, setDocumentOutput] = useState('')
+  const [documentInfo, setDocumentInfo] = useState<TranslationInfo | null>(null)
   const [dialogueInput, setDialogueInput] = useState('')
   const [dialogueItems, setDialogueItems] = useState<DialogueItem[]>([])
-  const [selectedModelId, setSelectedModelId] = useState(() => localStorage.getItem(TRANSLATE_MODEL_STORAGE_KEY) || '')
+  const [selectedModelId, setSelectedModelId] = useState(config.default_model_id ?? 'system-default')
   const [customInstruction, setCustomInstruction] = useState('')
   const [modelConfigs, setModelConfigs] = useState<ModelConfig[]>([])
+  const selectedModel = modelConfigs.find(item => item.id === selectedModelId)
+  const unavailableModel = selectedModelId !== 'system-default' && !selectedModel
+  const translationInfo = { languages: languageA + ' / ' + languageB, model: selectedModel ? modelLabel(selectedModel) : '系统默认' }
   const [message, setMessage] = useState('')
-  const documentOutputRef = useRef('')
-  const rafRef = useRef<number | null>(null)
+  const controllers = useRef(new Map<string, AbortController>())
   const dialogueEndRef = useRef<HTMLDivElement>(null)
 
   const showMessage = (value: string) => {
@@ -49,31 +54,17 @@ export default function RealtimeTranslate() {
     window.setTimeout(() => setMessage(''), 5000)
   }
 
-  const flushDocumentOutput = useCallback(() => {
-    setDocumentOutput(documentOutputRef.current)
-  }, [])
-
   useEffect(() => {
     modelConfigApi.list()
-      .then((res) => setModelConfigs(res.data || []))
+      .then((res) => setModelConfigs((res.data || []).filter(model => model.is_active)))
       .catch(() => showMessage('模型配置加载失败'))
+    const requests = controllers.current
+    return () => requests.forEach(controller => controller.abort())
   }, [])
 
   useEffect(() => {
-    localStorage.setItem(TRANSLATE_MODEL_STORAGE_KEY, selectedModelId)
-  }, [selectedModelId])
-
-  useEffect(() => {
-    dialogueEndRef.current?.scrollIntoView({ behavior: 'smooth' })
+    dialogueEndRef.current?.scrollIntoView?.({ behavior: 'smooth' })
   }, [dialogueItems])
-
-  useEffect(() => {
-    return () => {
-      if (rafRef.current !== null) {
-        cancelAnimationFrame(rafRef.current)
-      }
-    }
-  }, [])
 
   const requestBody = (text: string, fastMode: boolean) => ({
     language_a: languageA,
@@ -85,75 +76,71 @@ export default function RealtimeTranslate() {
   })
 
   const handleDocumentTranslate = async () => {
-    if (!documentInput.trim() || documentSSE.loading) return
+    if (!documentInput.trim() || documentLoading || unavailableModel) return
     if (languageA === languageB) {
       showMessage('请选择两种不同的语言')
       return
     }
 
-    documentOutputRef.current = ''
+    const controller = new AbortController()
+    controllers.current.set('document', controller)
+    setDocumentInfo(translationInfo)
+    setDocumentStatus('running')
     setDocumentOutput('')
-    await documentSSE.start(
-      translateApi.dialogueStream,
-      requestBody(documentInput, false),
-      {
-        onResponse: (content) => {
-          documentOutputRef.current += content
-          if (rafRef.current === null) {
-            rafRef.current = requestAnimationFrame(() => {
-              rafRef.current = null
-              flushDocumentOutput()
-            })
-          }
+    try {
+      await translateApi.streamDialogue(requestBody(documentInput, false), {
+        onChunk: content => {
+          if (!controller.signal.aborted) setDocumentOutput(value => value + content)
         },
-        onDone: () => {
-          if (rafRef.current !== null) {
-            cancelAnimationFrame(rafRef.current)
-            rafRef.current = null
-          }
-          flushDocumentOutput()
-        },
-        onError: (error) => showMessage(error),
+      }, controller.signal)
+      if (!controller.signal.aborted) setDocumentStatus('done')
+    } catch (error) {
+      if (!controller.signal.aborted) {
+        setDocumentStatus('error')
+        showMessage(getErrorMessage(error))
       }
-    )
+    } finally {
+      if (controllers.current.get('document') === controller) controllers.current.delete('document')
+    }
   }
 
   const translateDialogueLine = async (id: string, text: string) => {
+    const controller = new AbortController()
+    controllers.current.set(id, controller)
     try {
       await translateApi.streamDialogue(requestBody(text, true), {
-        onChunk: (content) => {
-          setDialogueItems((prev) => prev.map((item) => (
-            item.id === id ? { ...item, output: item.output + content } : item
-          )))
-        },
-        onDone: () => {
-          setDialogueItems((prev) => prev.map((item) => (
-            item.id === id ? { ...item, status: 'done' } : item
-          )))
-        },
-      })
+        onChunk: content => setDialogueItems(items => items.map(item => (
+          item.id === id ? { ...item, output: item.output + content } : item
+        ))),
+      }, controller.signal)
+      setDialogueItems(items => items.map(item => item.id === id ? { ...item, status: 'done' } : item))
     } catch (error) {
-      setDialogueItems((prev) => prev.map((item) => (
-        item.id === id ? { ...item, status: 'error', error: getErrorMessage(error) || String(error) } : item
-      )))
+      if (!controller.signal.aborted) {
+        setDialogueItems(items => items.map(item => (
+          item.id === id ? { ...item, status: 'error', error: getErrorMessage(error) } : item
+        )))
+      }
+    } finally {
+      controllers.current.delete(id)
     }
   }
 
   const handleSendDialogue = () => {
     const text = dialogueInput.trim()
-    if (!text) return
+    if (!text || unavailableModel) return
     if (languageA === languageB) {
       showMessage('请选择两种不同的语言')
       return
     }
 
     const id = `${Date.now()}-${Math.random().toString(16).slice(2)}`
-    setDialogueItems((prev) => [...prev, { id, source: text, output: '', status: 'running' }])
+    setDialogueItems((prev) => [...prev, { ...translationInfo, id, source: text, output: '', status: 'running' }])
     setDialogueInput('')
     void translateDialogueLine(id, text)
   }
 
   const handleDialogueKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (event.nativeEvent.isComposing) return
     if (event.key === 'Enter' && !event.shiftKey) {
       event.preventDefault()
       handleSendDialogue()
@@ -169,8 +156,10 @@ export default function RealtimeTranslate() {
     if (mode === 'document') {
       setDocumentInput('')
       setDocumentOutput('')
-      documentOutputRef.current = ''
+      controllers.current.get('document')?.abort()
+      setDocumentStatus('idle')
     } else {
+      dialogueItems.forEach(item => controllers.current.get(item.id)?.abort())
       setDialogueInput('')
       setDialogueItems([])
     }
@@ -179,6 +168,19 @@ export default function RealtimeTranslate() {
   const currentOutput = mode === 'document'
     ? documentOutput
     : dialogueItems.map((item) => item.output).join('\n')
+
+  const canExport = Boolean(currentOutput.trim()) && (mode === 'document'
+    ? documentStatus === 'done'
+    : dialogueItems.every(item => item.status === 'done' && item.output.trim()))
+
+  const download = () => {
+    const url = URL.createObjectURL(new Blob([currentOutput], { type: 'text/plain;charset=utf-8' }))
+    const link = document.createElement('a')
+    link.href = url
+    link.download = 'translation.txt'
+    link.click()
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }
 
   const handleCopy = async () => {
     if (!currentOutput.trim()) return
@@ -191,34 +193,25 @@ export default function RealtimeTranslate() {
   }
 
   const handleSaveNote = async () => {
-    const source = mode === 'document'
-      ? documentInput
-      : dialogueItems.map((item) => `原文：${item.source}\n译文：${item.output}`).join('\n\n')
-    if (!source.trim() || !currentOutput.trim()) {
-      showMessage('需要先完成一次翻译')
-      return
-    }
-
-    const selectedModel = modelConfigs.find((item) => item.id === selectedModelId)
-    const modelName = selectedModel ? modelLabel(selectedModel) : '工程默认配置'
-    const content = [
-      `# 实时双语翻译：${languageA} / ${languageB}`,
+    if (!canExport || !enabled(config, 'notes')) return
+    const items = mode === 'document' && documentInfo
+      ? [{ ...documentInfo, source: documentInput, output: documentOutput }]
+      : dialogueItems
+    const languages = [...new Set(items.map(item => item.languages))]
+    const content = items.map(item => [
+      '## ' + item.languages + ' · ' + item.model,
       '',
-      `- 语言：${languageA} / ${languageB}`,
-      `- 模型：${modelName}`,
-      `- 模式：${mode === 'document' ? '整篇翻译' : '实时对话'}`,
+      '原文\n' + item.source,
       '',
-      '## 内容',
-      '',
-      source,
-    ].join('\n')
+      '译文\n' + item.output,
+    ].join('\n')).join('\n\n')
 
     try {
       await notesApi.create({
-        title: `实时翻译 ${languageA}-${languageB}`,
+        title: languages.length === 1 ? `实时翻译 ${languages[0]}` : '多语对话翻译',
         content,
         category: '实时翻译',
-        tags: ['实时翻译', languageA, languageB],
+        tags: ['实时翻译', ...new Set(languages.flatMap(pair => pair.split(' / ')))],
       })
       showMessage('已保存为笔记')
     } catch (error) {
@@ -252,7 +245,8 @@ export default function RealtimeTranslate() {
               整篇翻译
             </button>
           </div>
-          {message && <span className="text-sm text-[var(--color-accent)]">{message}</span>}
+          {config.translation_glossary.trim() && <span className="text-xs text-[var(--color-text-secondary)]">已应用工作台术语表</span>}
+          {message && <span role="status" className="text-sm text-[var(--color-accent)]">{message}</span>}
         </div>
 
         <div className="mt-4 flex flex-wrap items-center gap-3">
@@ -286,7 +280,8 @@ export default function RealtimeTranslate() {
             onChange={(event) => setSelectedModelId(event.target.value)}
             className="h-9 min-w-64 px-3 rounded-md border border-[var(--color-border)] bg-[var(--color-bg)] text-sm text-[var(--color-text)]"
           >
-            <option value="">工程默认配置</option>
+            <option value="system-default">系统默认</option>
+            {unavailableModel && <option disabled value={selectedModelId}>模型不可用，请重新选择</option>}
             {modelConfigs.map((config) => (
               <option key={config.id} value={config.id}>
                 {modelLabel(config)}
@@ -296,6 +291,7 @@ export default function RealtimeTranslate() {
           </select>
           <input
             value={customInstruction}
+            maxLength={2000}
             onChange={(event) => setCustomInstruction(event.target.value)}
             placeholder="额外要求，如：用鲁迅的语气"
             className="h-9 min-w-72 flex-1 px-3 rounded-md border border-[var(--color-border)] bg-[var(--color-bg)] text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-placeholder)]"
@@ -312,7 +308,13 @@ export default function RealtimeTranslate() {
             </div>
             <textarea
               value={documentInput}
-              onChange={(event) => setDocumentInput(event.target.value)}
+              disabled={documentLoading}
+              maxLength={100000}
+              onChange={(event) => {
+                setDocumentInput(event.target.value)
+                setDocumentStatus('idle')
+                setDocumentOutput('')
+              }}
               placeholder={`输入 ${languageA} 或 ${languageB}，整篇翻译会保持上下文一致`}
               className="flex-1 min-h-72 resize-none border-0 bg-[var(--color-card)] p-5 text-sm leading-7 text-[var(--color-text)] placeholder:text-[var(--color-text-placeholder)] focus:outline-none"
             />
@@ -320,8 +322,9 @@ export default function RealtimeTranslate() {
 
           <section className="min-h-0 flex flex-col">
             <div className="h-11 shrink-0 px-5 flex items-center justify-between border-b border-[var(--color-border)] bg-[var(--color-bg-secondary)]">
-              <span className="text-sm font-medium text-[var(--color-text)]">翻译结果</span>
-              {documentSSE.loading && <Loader2 size={16} className="animate-spin text-[var(--color-accent)]" />}
+              <span className="text-sm font-medium text-[var(--color-text)]">译文预览</span>
+              {documentStatus === 'error' && <span role="alert">翻译未完成，请重试</span>}
+              {documentLoading && <Loader2 size={16} className="animate-spin text-[var(--color-accent)]" />}
             </div>
             <div className="flex-1 min-h-72 overflow-y-auto bg-[var(--color-card)] p-5">
               {documentOutput ? (
@@ -365,7 +368,15 @@ export default function RealtimeTranslate() {
                     <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-bg)] p-3 text-sm leading-6 text-[var(--color-text)] whitespace-pre-wrap break-words">
                       {item.output || (item.status === 'running' ? '翻译中...' : '')}
                       {item.status === 'running' && <Loader2 size={14} className="ml-2 inline animate-spin text-[var(--color-accent)]" />}
-                      {item.status === 'error' && <span className="text-[var(--color-danger)]">{item.error || '翻译失败'}</span>}
+                      {item.status === 'error' && (
+                        <div className="mt-2 flex items-center gap-3">
+                          <span className="text-[var(--color-danger)]">{item.error || '翻译失败'}</span>
+                          <button className="text-[var(--color-accent)]" onClick={() => {
+                            setDialogueItems(items => items.filter(row => row.id !== item.id))
+                            setDialogueInput(value => value ? value + '\n' + item.source : item.source)
+                          }}>移回输入框</button>
+                        </div>
+                      )}
                     </div>
                   </div>
                 ))}
@@ -378,6 +389,7 @@ export default function RealtimeTranslate() {
             <div className="flex gap-2">
               <textarea
                 value={dialogueInput}
+                maxLength={100000}
                 onChange={(event) => setDialogueInput(event.target.value)}
                 onKeyDown={handleDialogueKeyDown}
                 placeholder="输入一句话，按 Enter 发送，Shift+Enter 换行"
@@ -386,7 +398,7 @@ export default function RealtimeTranslate() {
               />
               <button
                 onClick={handleSendDialogue}
-                disabled={!dialogueInput.trim()}
+                disabled={!dialogueInput.trim() || unavailableModel}
                 className="w-10 rounded-md bg-[var(--color-accent)] text-white inline-flex items-center justify-center disabled:opacity-50"
                 title="发送"
               >
@@ -408,27 +420,32 @@ export default function RealtimeTranslate() {
           </button>
           <button
             onClick={handleCopy}
-            disabled={!currentOutput.trim()}
+            disabled={!canExport}
             className="inline-flex items-center gap-2 px-3 py-2 text-sm rounded-md border border-[var(--color-border)] text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-secondary)] disabled:opacity-50"
           >
             <Clipboard size={16} />
             复制
           </button>
-          <button
+          <button onClick={download} disabled={!canExport}
+            className="inline-flex items-center gap-2 px-3 py-2 text-sm rounded-md border border-[var(--color-border)] text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-secondary)] disabled:opacity-50">
+            <Download size={16} />
+            下载译文
+          </button>
+          {enabled(config, 'notes') && <button
             onClick={handleSaveNote}
-            disabled={!currentOutput.trim()}
+            disabled={!canExport}
             className="inline-flex items-center gap-2 px-3 py-2 text-sm rounded-md border border-[var(--color-border)] text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-secondary)] disabled:opacity-50"
           >
             <FilePlus2 size={16} />
             保存笔记
-          </button>
+          </button>}
           {mode === 'document' && (
             <button
               onClick={handleDocumentTranslate}
-              disabled={!documentInput.trim() || documentSSE.loading}
+              disabled={!documentInput.trim() || documentLoading || unavailableModel}
               className="inline-flex items-center gap-2 px-4 py-2 text-sm rounded-md bg-[var(--color-accent)] text-white disabled:opacity-50"
             >
-              {documentSSE.loading ? <Loader2 size={16} className="animate-spin" /> : <Play size={16} />}
+              {documentLoading ? <Loader2 size={16} className="animate-spin" /> : <Play size={16} />}
               开始翻译
             </button>
           )}

@@ -52,12 +52,7 @@ $env:VITE_BACKEND_TARGET='http://127.0.0.1:18000'
 npm run dev
 ```
 
-代理规则位于 `vite.config.ts`：
-
-- `/user`、`/file` -> FastAPI。
-- `/chat`、`/knowledge`、`/note`、`/memory`、`/model-config`、`/translate`、`/health` -> FastAPI。
-- `/api/mcp` -> FastAPI，保留路径。
-- `/api/skills`、`/api/tools` -> FastAPI，并移除 `/api` 前缀。
+[Vite 代理](vite.config.ts) 将 `/api`、`/health` 和 `/file` 请求原样转发至 FastAPI，包括 `/api/workbench` 和 `/api/translate/dialogue/stream`。
 
 前端开发时 API 使用相对路径。生产环境必须自行提供等价的反向代理，仓库目前没有生产代理配置。
 
@@ -76,8 +71,10 @@ src/
     notes.ts           笔记 API
     noteTemplates.ts   笔记模板 API
     sessions.ts        会话 API
-    translate.ts       翻译 API
+    translate.ts       翻译 SSE 与终止事件校验
+    workbench.ts       工作台配置 API
   components/          通用、布局、知识库和笔记组件
+  features/workbench/  账户配置、首页与路由保护、工作台设置
   features/chat/
     hooks/useChatStream.ts
     storage.ts
@@ -88,7 +85,7 @@ src/
   layouts/             MainLayout、AuthLayout
   pages/               页面组件
   router/              路由定义
-  stores/              用户、会话、主题、语言状态
+  stores/              用户、主题、语言状态
   types/               共享 API 类型
 ```
 
@@ -98,7 +95,8 @@ src/
 |------|------|
 | `/login` | 登录 |
 | `/register` | 注册 |
-| `/`、`/notes` | 笔记列表 |
+| `/` | 进入当前账户配置的首页，默认 AI 对话 |
+| `/notes` | 笔记列表 |
 | `/notes/new`、`/notes/:id` | 笔记编辑 |
 | `/chat`、`/chat/:sessionId` | Agent 对话 |
 | `/sessions` | 会话列表 |
@@ -107,12 +105,12 @@ src/
 | `/skills` | Skill 管理 |
 | `/tools` | 本地 Tool 与 MCP 管理 |
 | `/model-settings` | 用户模型配置 |
-| `/translate` | 实时翻译 |
+| `/translate` | 逐句和整篇翻译、预览与导出 |
 | `/profile` | 用户资料 |
-| `/settings` | 主题和语言设置 |
+| `/settings` | 我的工作台、主题和语言设置 |
 | `/about` | 项目信息 |
 
-页面使用 `React.lazy` 和 `Suspense` 延迟加载。
+页面使用 `React.lazy` 和 `Suspense` 延迟加载。隐藏仅影响导航，停用后的模块深链接会跳转到 `/settings`。参见[工作台指南](../docs/workbench.md)。
 
 ## 认证
 
@@ -155,7 +153,7 @@ src/features/chat/__tests__/useChatStream.test.ts
 ## 状态边界
 
 - `useUserStore`：当前用户和认证相关状态。
-- `useSessionStore`：当前会话状态。
+- `WorkbenchProvider` 按登录账户加载设置，切换用户时重新挂载。聊天页按路由和当前用户管理会话。
 - `useThemeStore`：主题并同步到 `<html class="dark">`。
 - `useLanguageStore`：语言选择。
 - 聊天流的临时 buffer 和 pending confirmation 由 feature hook 管理。
@@ -178,6 +176,8 @@ npm run test
 - regenerate 覆盖语义。
 - `done.session_id` 传递。
 - 高风险确认事件。
+- 工作台首页、导航排序、隐藏与停用、账户隔离及配置读取失败时的重试。
+- 翻译流完成后导出，断流和失败时保留预览。
 
 构建验证：
 

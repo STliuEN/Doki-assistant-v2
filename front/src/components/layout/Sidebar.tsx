@@ -16,18 +16,13 @@ import {
   Wrench,
 } from 'lucide-react'
 import { useUserStore } from '../../stores/useUserStore'
+import { useWorkbench, visible } from '../../features/workbench/context'
 import { authApi } from '../../api/auth'
 
-const navItems = [
-  { path: '/notes', icon: FileText, labelKey: 'nav.notes' },
-  { path: '/chat', icon: MessageSquare, labelKey: 'nav.chat' },
-  { path: '/translate', icon: Languages, labelKey: 'nav.translate' },
-  { path: '/sessions', icon: History, labelKey: 'nav.sessions' },
-  { path: '/memory', icon: NotebookTabs, labelKey: 'nav.memory' },
-  { path: '/knowledge', icon: Library, labelKey: 'nav.knowledge' },
-  { path: '/skills', icon: Wrench, labelKey: 'nav.skills' },
-  { path: '/tools', icon: SlidersHorizontal, labelKey: 'nav.tools' },
-]
+const icons = {
+  chat: MessageSquare, translate: Languages, sessions: History, skills: Wrench,
+  tools: SlidersHorizontal, memory: NotebookTabs, notes: FileText, knowledge: Library,
+}
 
 const bottomItems = [
   { path: '/profile', icon: User, labelKey: 'nav.profile' },
@@ -44,16 +39,10 @@ interface SidebarProps {
 export default function Sidebar({ collapsed, onToggle }: SidebarProps) {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const { config } = useWorkbench()
   const logout = useUserStore((s) => s.logout)
 
-  const navLabel = (labelKey: string) => {
-    if (labelKey === 'nav.modelSettings') return '模型选择'
-    if (labelKey === 'nav.translate') return '实时翻译'
-    if (labelKey === 'nav.memory') return '记忆中心'
-    if (labelKey === 'nav.skills') return 'Skill'
-    if (labelKey === 'nav.tools') return '工具库'
-    return t(labelKey)
-  }
+  const navLabel = (key: string) => t(key)
 
   const handleLogout = async () => {
     try {
@@ -86,28 +75,33 @@ export default function Sidebar({ collapsed, onToggle }: SidebarProps) {
         </button>
       </div>
 
-      <nav className="flex-1 px-3 space-y-1">
-        {navItems.map(({ path, icon: Icon, labelKey }) => (
-          <NavLink
-            key={path}
-            to={path}
-            end={path === '/notes'}
-            className={({ isActive }) =>
-              `flex items-center gap-3 px-3 py-2.5 rounded-md text-sm transition-colors ${
-                isActive
-                  ? 'bg-[var(--color-accent-bg)] text-[var(--color-accent)] font-medium'
-                  : 'text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-secondary)] hover:text-[var(--color-text)]'
-              } ${collapsed ? 'justify-center' : ''}`
-            }
-            title={collapsed ? navLabel(labelKey) : undefined}
-          >
-            <Icon size={18} />
-            {!collapsed && navLabel(labelKey)}
-          </NavLink>
-        ))}
+      <nav className="min-h-0 flex-1 overflow-y-auto px-3 space-y-1">
+        {visible(config).map(id => {
+          const path = '/' + id
+          const Icon = icons[id]
+          const labelKey = 'nav.' + id
+          return (
+            <NavLink
+              key={path}
+              to={path}
+              end={path === '/notes'}
+              className={({ isActive }) =>
+                `flex items-center gap-3 px-3 py-2.5 rounded-md text-sm transition-colors ${
+                  isActive
+                    ? 'bg-[var(--color-accent-bg)] text-[var(--color-accent)] font-medium'
+                    : 'text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-secondary)] hover:text-[var(--color-text)]'
+                } ${collapsed ? 'justify-center' : ''}`
+              }
+              title={collapsed ? navLabel(labelKey) : undefined}
+            >
+              <Icon size={18} />
+              {!collapsed && navLabel(labelKey)}
+            </NavLink>
+          )
+        })}
       </nav>
 
-      <div className="px-3 py-3 border-t border-[var(--color-border)] space-y-1">
+      <div className="shrink-0 px-3 py-3 border-t border-[var(--color-border)] space-y-1">
         {bottomItems.map(({ path, icon: Icon, labelKey }) => (
           <NavLink
             key={path}

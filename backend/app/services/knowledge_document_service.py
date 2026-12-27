@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.db.business_authority import canonical_uuid, uses_business_authority
 from app.db.business_owner import business_owner_filter
 from app.db.transaction_context import persist_service_write
 from app.models.knowledge_document import KnowledgeSourceDocument
@@ -94,10 +95,17 @@ class KnowledgeDocumentService:
         doc.embedding_base_url = embedding_config.get("base_url", "")
         doc.error_message = None
 
-        if any(os.getenv(name, "false").lower() == "true" for name in ("E6E7_ENABLED", "E8_ENABLED")):
+        direct = not uses_business_authority(db)
+        if direct or any(os.getenv(name, "false").lower() == "true" for name in ("E6E7_ENABLED", "E8_ENABLED")):
             from app.services.sql_media import extract_images, store_source_images
             images = await asyncio.to_thread(extract_images, file_input.content, doc.file_ext)
-            await db.flush()  # BusinessSession assigns the canonical owner/source.
+            # Direct MySQL sessions have no BusinessSession identity hook. Image
+            # reads require the same validated owner, source ID and byte digest.
+            if direct:
+                doc.canonical_user_id = canonical_uuid(user_id)
+                doc.canonical_id = doc.canonical_id or canonical_uuid(doc.id)
+                doc.artifact_digest = hashlib.sha256(file_input.content).hexdigest()
+            await db.flush()
             await store_source_images(db, doc, images)
         await persist_service_write(db)
         await db.refresh(doc)

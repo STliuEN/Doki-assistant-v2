@@ -22,7 +22,7 @@ from app.jobs.business_handlers import business_handlers
 from app.jobs.repository import JobRepository
 from app.jobs.runner import SqlJobRunner
 from app.models.chat_history import Base, ChatMessage, ChatSession
-from app.models.identity_domain import User
+from app.models.identity_domain import User, UserWorkbench
 from app.models.job_domain import AuditEvent, Job, JobAttempt
 from app.models.knowledge_document import KnowledgeSourceDocument
 from app.models.memory_item import MemoryItem
@@ -46,7 +46,7 @@ async def database(path):
     def foreign_keys(connection, _record):
         connection.execute("PRAGMA foreign_keys=ON")
 
-    tables = (User, ChatSession, ChatMessage, Note, MemoryItem, KnowledgeSourceDocument, SkillRunBinding, Job, JobAttempt, AuditEvent)
+    tables = (User, UserWorkbench, ChatSession, ChatMessage, Note, MemoryItem, KnowledgeSourceDocument, SkillRunBinding, Job, JobAttempt, AuditEvent)
     async with engine.begin() as connection:
         await connection.run_sync(lambda sync: Base.metadata.create_all(sync, tables=[model.__table__ for model in tables]))
     factory = async_sessionmaker(engine, expire_on_commit=False, sync_session_class=BusinessSession)

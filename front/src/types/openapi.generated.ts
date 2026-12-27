@@ -2218,6 +2218,28 @@ export interface paths {
       }
     }
   }
+  "/api/workbench": {
+    get: {
+      responses: {
+        "200": {
+          "application/json": components['schemas']["ApiResponse_WorkbenchResponse_"]
+        }
+      }
+    }
+    put: {
+      requestBody: {
+        "application/json": components['schemas']["WorkbenchConfig"]
+      }
+      responses: {
+        "200": {
+          "application/json": components['schemas']["ApiResponse_WorkbenchResponse_"]
+        }
+        "422": {
+          "application/json": components['schemas']["HTTPValidationError"]
+        }
+      }
+    }
+  }
   "/health/live": {
     get: {
       responses: {
@@ -2380,6 +2402,12 @@ export interface components {
       data?: components['schemas']["SkillVersionsResponse"] | null
       message?: string
     }
+    ApiResponse_WorkbenchResponse_: {
+      code?: number | string
+      correlation_id?: string | null
+      data?: components['schemas']["WorkbenchResponse"] | null
+      message?: string
+    }
     ApiResponse_dict_str__str__: {
       code?: number | string
       correlation_id?: string | null
@@ -2464,6 +2492,7 @@ export interface components {
     }
     DialogueTranslateRequest: {
       custom_instruction?: string | null
+      event?: "translation.requested"
       fast_mode?: boolean
       language_a: string
       language_b: string
@@ -2631,6 +2660,18 @@ export interface components {
       model_name?: string | null
       model_type?: string | null
       provider?: string | null
+    }
+    ModuleDefinition: {
+      dependencies?: string[]
+      events?: string[]
+      execution?: "request" | "stream" | "worker"
+      id: "chat" | "translate" | "sessions" | "skills" | "tools" | "memory" | "notes" | "knowledge"
+      jobs?: string[]
+      route: string
+      scope?: "user" | "admin-managed"
+      steps?: string[]
+      tools?: string[]
+      version?: number
     }
     NoteCreate: {
       category?: string | null
@@ -2983,6 +3024,25 @@ export interface components {
       loc: (string | number)[]
       msg: string
       type: string
+    }
+    WorkbenchConfig: {
+      confirmation?: "confirm" | "block"
+      default_model_id?: string | null
+      disabled?: ("chat" | "translate" | "sessions" | "skills" | "tools" | "memory" | "notes" | "knowledge")[]
+      doki_rag_mcp?: boolean
+      hidden?: ("chat" | "translate" | "sessions" | "skills" | "tools" | "memory" | "notes" | "knowledge")[]
+      home?: "chat" | "translate" | "sessions" | "skills" | "tools" | "memory" | "notes" | "knowledge"
+      mcp_tools?: boolean
+      note_tools?: boolean
+      order?: ("chat" | "translate" | "sessions" | "skills" | "tools" | "memory" | "notes" | "knowledge")[]
+      retrieval_tool?: boolean
+      translation_glossary?: string
+      workspace_prompt?: string
+    }
+    WorkbenchResponse: {
+      config: components['schemas']["WorkbenchConfig"]
+      local_connector_available: boolean
+      modules: components['schemas']["ModuleDefinition"][]
     }
   }
 }

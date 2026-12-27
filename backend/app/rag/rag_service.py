@@ -6,12 +6,14 @@ from langsmith import traceable
 
 from app.core.background_init import init_manager
 from app.core.logger_handler import logger
+from app.core.workbench import current_workbench, require_enabled
 from app.rag.vector_store import VectorStoreService
 from app.utils.prompt_loader import load_prompt
 
 
 class RagService:
     def __init__(self, user_id: str = None, thinking_callback=None, retrieval_settings=None):
+        require_enabled("knowledge")
         self.vector_store = VectorStoreService()
         self.note_service = init_manager.note_service
         self.retriever = None
@@ -172,16 +174,28 @@ class RagService:
 
             # 同时检索笔记库
             note_docs = []
-            try:
-                plan = self.get_retrieval_plan(query)
-                notes_store = await self.vector_store.get_user_notes_store(self.user_id)
-                note_docs = await asyncio.to_thread(
-                    notes_store.similarity_search,
-                    hypothetical_doc, k=plan["note_k"],
-                    filter={"user_id": self.user_id}
-                )
-            except Exception as e:
-                logger.error(f"【RAG】检索笔记失败: {e}")
+            if current_workbench().enabled("notes"):
+                try:
+                    plan = self.get_retrieval_plan(query)
+                    notes_store = await self.vector_store.get_user_notes_store(self.user_id)
+                    candidates = await asyncio.to_thread(
+                        notes_store.similarity_search,
+                        hypothetical_doc, k=plan["note_k"],
+                        filter={"user_id": self.user_id}
+                    )
+                    if candidates:
+                        from app.db.db_config import AsyncSessionLocal
+                        from app.services.note_service import current_note_hits
+
+                        async with AsyncSessionLocal() as db:
+                            rows = await current_note_hits(db, self.user_id, candidates)
+                        for doc in candidates:
+                            row = rows.get(doc.metadata.get("note_id"))
+                            if row is not None and row.content == doc.page_content:
+                                doc.metadata["title"] = row.title
+                                note_docs.append(doc)
+                except Exception as e:
+                    logger.error(f"【RAG】检索笔记失败: {e}")
 
             # 标记来源并合并（笔记在前，知识库在后）
             for doc in documents:

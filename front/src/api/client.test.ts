@@ -116,12 +116,27 @@ describe('authentication response handling', () => {
     expect(useUserStore.getState().isLogin).toBe(true)
   })
 
+  it.each([
+    ['', '翻译连接中断'],
+    ['data: {"type":"done","event":"translation.failed"}\n\n', '翻译结束事件无效'],
+    ['data: {"type":"error","event":"translation.failed","content":"offline"}\n\n', 'offline'],
+    ['data: malformed\n\n', '翻译数据格式错误'],
+  ])('rejects incomplete translation streams (%s)', async (tail, message) => {
+    const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('data: {"type":"response","content":"partial"}\n\n' + tail))
+    const onDone = vi.fn()
+    await expect(translateApi.streamDialogue(
+      { language_a: 'zh', language_b: 'en', text: '你好' }, { onChunk: vi.fn(), onDone },
+    )).rejects.toThrow(message)
+    expect(onDone).not.toHaveBeenCalled()
+    expect(JSON.parse(String(fetch.mock.calls[0][1]?.body)).event).toBe('translation.requested')
+  })
+
   it('translateApi.streamDialogue parses incremental SSE chunks via authFetch', async () => {
     const encoder = new TextEncoder()
     const stream = new ReadableStream({
       start(ctrl) {
         ctrl.enqueue(encoder.encode('data: {"type":"response","content":"Hel"}\n'))
-        ctrl.enqueue(encoder.encode('data: {"type":"response","content":"lo"}\ndata: {"type":"done"}\n'))
+        ctrl.enqueue(encoder.encode('data: {"type":"response","content":"lo"}\ndata: {"type":"done","event":"translation.completed"}\n'))
         ctrl.close()
       },
     })

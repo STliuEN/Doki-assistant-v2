@@ -23,6 +23,8 @@ for path in (str(REPO_ROOT), str(BACKEND_ROOT)):
         sys.path.insert(0, path)
 
 from app.agent import streaming  # noqa: E402
+from app.core.workbench import workbench_scope  # noqa: E402
+from app.schemas.workbench import WorkbenchConfig  # noqa: E402
 from app.services import agent_run_service  # noqa: E402
 from benchmarks.runners.fake_factory import FakeAgentFactory  # noqa: E402
 from benchmarks.runners.score_cases import score_case  # noqa: E402
@@ -403,7 +405,8 @@ async def run_case(case: dict, output_dir: Path, repeat_index: int = 0) -> dict:
     try:
         validate_case(case)
         script = _load_model_script(case)
-        with offline_patches(case) as state_observation:
+        config = WorkbenchConfig.model_validate(case["fixtures"].get("workbench", {}))
+        with workbench_scope(user_id, config), offline_patches(case) as state_observation:
             # The production path refreshes the registry from MySQL.  Offline
             # cases intentionally pass db=None, so publish the same validated
             # standard seed packages as an in-memory baseline before invoking

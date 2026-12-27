@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.agent.intent_router import bind_routing_snapshot, route_skills
 from app.agent.mcp.registry import mcp_tool_registry
 from app.agent.skill_registry import resolve_skills, skill_registry
+from app.core.workbench import command_workbench, current_workbench, require_enabled
 from app.models.model_config import UserModelConfig
 from app.models.skill_domain import SkillRunBinding
 from app.services.model_config_service import get_model_config_service
@@ -123,11 +124,25 @@ async def prepare_agent_run(
 
     query 与 regenerate 共用本方法（regenerate 的 query 由调用方先取得后传入）。
     """
+    async with command_workbench(db, user_id):
+        return await _prepare_agent_run(
+            db, user_id, query=query, model_config_id=model_config_id, prompt_type=prompt_type,
+            skill_ids=skill_ids, tool_ids=tool_ids, session_id=session_id, run_id=run_id,
+            can_manage_skills=can_manage_skills,
+        )
+
+
+async def _prepare_agent_run(
+    db, user_id, *, query, model_config_id, prompt_type, skill_ids, tool_ids, session_id, run_id, can_manage_skills,
+) -> AgentRunPlan:
     # 1. 模型配置解析
+    require_enabled("chat")
+    config = current_workbench()
+    model_config_id = model_config_id or config.default_model_id
     svc = get_model_config_service()
-    if model_config_id:
+    if model_config_id and model_config_id != "system-default":
         model_config = await svc.get_config(db, user_id, model_config_id)
-        if model_config is None:
+        if model_config is None or not model_config.is_active:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="model config not found")
     else:
         model_config = None
@@ -142,7 +157,10 @@ async def prepare_agent_run(
     # pass ``db=None``.  They must use the snapshot already published by the
     # caller; attempting a database query here both breaks offline execution
     # and makes a run observe a moving source of truth.
-    if db is not None:
+    if not config.enabled("skills"):
+        snapshot = standard_skill_registry.snapshot
+        skill_ids = []
+    elif db is not None:
         try:
             snapshot = await skill_service.reconcile_registry(db)
         except SkillRegistryStaleError as exc:
@@ -168,14 +186,22 @@ async def prepare_agent_run(
         for skill in snapshot.all()
         if skill.is_default and (skill.visibility == "public" or can_manage_skills)
     ]
-    if tool_ids:
+    if tool_ids and any(not config.permits(tid) for tid in tool_ids):
+        raise HTTPException(403, "A selected tool is disabled in the workbench")
+    # Keep prompt-only and mixed Skills. Never route to a fully disabled capability.
+    candidate_skill_ids = [
+        sid for sid in candidate_skill_ids
+        if not (grants := snapshot.get(sid).effective_grants.get("tools"))
+        or any(config.permits(tid, source="mcp" if tid.startswith("mcp_") else "local") for tid in grants)
+    ]
+    if tool_ids or not candidate_skill_ids:
         routed_skill_ids = candidate_skill_ids
     else:
         with bind_routing_snapshot(snapshot):
             routed_skill_ids = await route_skills(query, candidate_skill_ids)
 
     # 5. MCP 处于错误态时在此惰性自愈（健康态零开销）；刷新只重建 Tool adapter。
-    if await mcp_tool_registry.ensure_fresh():
+    if config.permits("mcp", source="mcp") and await mcp_tool_registry.ensure_fresh():
         skill_registry.reload()
 
     # 6. 工具解析
@@ -212,6 +238,8 @@ async def prepare_agent_run(
     system_prompt = build_chat_system_prompt(
         prompt_type, skill_resolution.skill_prompts, tool_names, skill_resolution.notices
     )
+    if config.workspace_prompt.strip():
+        system_prompt += "\n\n## 工作台偏好（遵守上述权限和工具限制）\n" + config.workspace_prompt.strip()
     if len(system_prompt) > MAX_SYSTEM_PROMPT_CHARS_PER_RUN:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,

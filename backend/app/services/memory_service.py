@@ -6,6 +6,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.logger_handler import logger
+from app.core.workbench import current_workbench, require_enabled
 from app.db.business_authority import mutate_rows
 from app.db.business_owner import business_owner_filter
 from app.db.transaction_context import persist_service_write
@@ -61,6 +62,7 @@ class MemoryService:
         }
 
     async def create_memory(self, db: AsyncSession, user_id: str, payload: MemoryCreate) -> dict:
+        require_enabled("memory")
         now = datetime.now()
         item_type = self._normalize_type(payload.type)
         priority = self._normalize_priority(payload.priority)
@@ -130,6 +132,7 @@ class MemoryService:
         type: str | None = None,
         status: str | None = None,
     ) -> list[dict]:
+        require_enabled("memory")
         conditions = [business_owner_filter(MemoryItem, user_id)]
         if type:
             conditions.append(MemoryItem.type == type)
@@ -145,6 +148,7 @@ class MemoryService:
         return [self._to_dict(item) for item in result.scalars().all()]
 
     async def get_today_memories(self, db: AsyncSession, user_id: str) -> list[dict]:
+        require_enabled("memory")
         now = datetime.now()
         end_of_today = now.replace(hour=23, minute=59, second=59, microsecond=999999)
         stmt = (
@@ -163,6 +167,7 @@ class MemoryService:
         return [self._to_dict(item) for item in result.scalars().all()]
 
     async def get_memory(self, db: AsyncSession, user_id: str, memory_id: str) -> MemoryItem | None:
+        require_enabled("memory")
         stmt = select(MemoryItem).where(MemoryItem.id == memory_id, business_owner_filter(MemoryItem, user_id))
         result = await db.execute(stmt)
         return result.scalar_one_or_none()
@@ -235,11 +240,14 @@ class MemoryService:
         return {"success": True, "message": "事项已归档", "memory": self._to_dict(item)}
 
     async def delete_memory(self, db: AsyncSession, user_id: str, memory_id: str) -> bool:
+        require_enabled("memory")
         count = await mutate_rows(db, MemoryItem, MemoryItem.id == memory_id, business_owner_filter(MemoryItem, user_id), remove=True)
         await persist_service_write(db)
         return bool(count)
 
     async def delete_note_memories(self, db: AsyncSession, user_id: str, note_id: str) -> None:
+        if not current_workbench().enabled("memory"):
+            return
         await mutate_rows(
             db,
             MemoryItem,
@@ -270,6 +278,7 @@ class MemoryService:
         return {"success": True, "message": "已标记复习完成", "memory": self._to_dict(item)}
 
     async def generate_review_question(self, db: AsyncSession, user_id: str, memory_id: str) -> dict:
+        require_enabled("memory")
         raw = ""
         try:
             item = await self.get_memory(db, user_id, memory_id)
@@ -277,6 +286,9 @@ class MemoryService:
                 return {"question": "复习事项不存在", "choices": [], "answer": ""}
 
             content = item.content or ""
+
+            if item.source_type == "note" and not current_workbench().enabled("notes"):
+                return {"question": "笔记模块已停用", "choices": [], "answer": ""}
             if item.source_type == "note" and item.source_id:
                 stmt = select(Note).where(Note.id == item.source_id, business_owner_filter(Note, user_id))
                 result = await db.execute(stmt)

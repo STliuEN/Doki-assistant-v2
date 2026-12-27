@@ -43,6 +43,10 @@ async def resolve_confirmed_tool(
     ):
         raise _invalid("pending action is missing its run authorization snapshot")
 
+    from app.core.workbench import current_workbench, needs_confirmation
+
+    if not current_workbench().permits(tool_id, source=action.get("source", "local"), confirmation=True):
+        raise _invalid("Tool disabled in the current workbench")
     binding = await db.get(SkillRunBinding, run_id)
     if binding is None:
         raise _invalid("the originating run binding no longer exists")
@@ -114,7 +118,7 @@ async def resolve_confirmed_tool(
     if (
         not tool_def.enabled
         or not tool_def.available
-        or not tool_def.requires_confirmation
+        or not needs_confirmation(tool_def)
         or (tool_def.visibility != "public" and not allow_private)
     ):
         raise _invalid("the Tool is no longer enabled, available, and confirmation-protected")

@@ -1,8 +1,6 @@
 import os
 import shutil
 
-import fitz
-
 from app.core.logger_handler import logger
 from app.utils.knowledge_image_paths import (
     InvalidKnowledgeImagePath,
@@ -52,6 +50,8 @@ def extract_images_from_pdf(pdf_path: str, user_id: str, md5: str) -> dict[int, 
     result = {}
 
     try:
+        import fitz
+
         doc = fitz.open(abs_pdf_path)
     except Exception as e:
         logger.error(f"【图片提取】打开PDF失败: {e}")

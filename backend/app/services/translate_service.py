@@ -1,5 +1,3 @@
-import asyncio
-import re
 from collections.abc import AsyncGenerator
 from typing import Any
 
@@ -32,15 +30,38 @@ def _content_to_text(content: Any) -> str:
     return str(content)
 
 
-def _strip_thinking(text: str) -> str:
-    value = re.sub(r"<think>.*?</think>", "", text, flags=re.IGNORECASE | re.DOTALL)
-    value = value.replace("<think>", "").replace("</think>", "")
-    blocked_markers = ("思考过程", "推理", "判断依据", "thinking", "reasoning")
-    lines = [
-        line for line in value.splitlines()
-        if not any(marker in line.lower() for marker in blocked_markers)
-    ]
-    return "\n".join(lines).strip()
+class _TranslationText:
+    """Filter provider reasoning tags, including markers split across SSE chunks."""
+
+    def __init__(self):
+        self.pending = ""
+        self.thinking = False
+
+    def feed(self, text: str, *, final: bool = False) -> str:
+        self.pending += text
+        output = []
+        while self.pending:
+            marker = "</think>" if self.thinking else "<think>"
+            lower = self.pending.lower()
+            index = lower.find(marker)
+            if index >= 0:
+                if not self.thinking:
+                    output.append(self.pending[:index])
+                self.pending = self.pending[index + len(marker):]
+                self.thinking = not self.thinking
+                continue
+            # Keep only a possible prefix of the next marker.
+            keep = 0
+            if not final:
+                for size in range(1, len(marker)):
+                    if lower.endswith(marker[:size]):
+                        keep = size
+            boundary = len(self.pending) - keep
+            if not self.thinking:
+                output.append(self.pending[:boundary])
+            self.pending = self.pending[boundary:]
+            break
+        return "".join(output)
 
 
 def _format_prompt(
@@ -90,24 +111,26 @@ async def stream_dialogue_translation(
         )
         model = create_chat_model_from_config(model_config, streaming=True)
 
-        has_streamed_content = False
+        visible = _TranslationText()
+        received = False
         async for chunk in model.astream([HumanMessage(content=prompt)]):
-            content = _strip_thinking(_content_to_text(getattr(chunk, "content", chunk)))
-            if not content:
-                continue
+            content = visible.feed(_content_to_text(getattr(chunk, "content", chunk)))
+            if content:
+                received = received or bool(content.strip())
+                yield _sse_event({"type": "response", "content": content})
 
-            has_streamed_content = True
+        tail = visible.feed("", final=True)
+        if tail:
+            received = received or bool(tail.strip())
+            yield _sse_event({"type": "response", "content": tail})
+        if not received:
+            response = await model.ainvoke([HumanMessage(content=prompt)])
+            content = _TranslationText().feed(_content_to_text(getattr(response, "content", response)), final=True)
+            if not content.strip():
+                raise ValueError("Empty translation")
             yield _sse_event({"type": "response", "content": content})
 
-        if not has_streamed_content:
-            response = await model.ainvoke([HumanMessage(content=prompt)])
-            content = _strip_thinking(_content_to_text(getattr(response, "content", response)))
-            for index in range(0, len(content), 15):
-                yield _sse_event({"type": "response", "content": content[index:index + 15]})
-                await asyncio.sleep(0.02)
-
-        yield _sse_event({"type": "done"})
-    except Exception as exc:
-        logger.error(f"双语实时翻译失败: {exc}", exc_info=True)
-        yield _sse_event({"type": "error", "content": f"翻译失败: {exc}"})
-        yield _sse_event({"type": "done"})
+        yield _sse_event({"type": "done", "event": "translation.completed"})
+    except Exception:
+        logger.exception("双语实时翻译失败")
+        yield _sse_event({"type": "error", "event": "translation.failed", "content": "翻译失败，请检查模型配置后重试"})

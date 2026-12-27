@@ -46,13 +46,13 @@ def rate_limit(limit: int = 1, window: int = 60):
         if not _RATE_LIMIT_ENABLED:
             return
 
-        # 获取客户端IP
-        client_ip = request.client.host
-        if not client_ip:
-            client_ip = request.headers.get('X-Forwarded-For', '').split(',')[0].strip() or 'unknown'
-
-        # 生成限流键
-        key = f"rate_limit:aichat:{client_ip}"
+        # The proxy may be shared. Use the authenticated principal and the route
+        # template so that changing resource IDs cannot reset the counter.
+        owner = getattr(request.state, "e3_auth_user_id", None)
+        client_ip = request.client.host if request.client else "unknown"
+        principal = f"user:{owner}" if owner else f"ip:{client_ip}"
+        route = getattr(request.scope.get("route"), "path", "unknown")
+        key = f"rate_limit:route:{request.scope.get('method', 'GET')}:{route}:{principal}"
 
         try:
             allowed = await _consume_rate_limit(key, limit, window)

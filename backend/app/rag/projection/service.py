@@ -6,6 +6,7 @@ from uuid import uuid4
 
 from sqlalchemy import func, or_, select
 
+from app.core.workbench import read_workbench
 from app.db.uow import SqlUnitOfWork
 from app.e2.rag import SyntheticRagRepository
 from app.jobs.repository import JobRepository, payload_digest
@@ -241,6 +242,8 @@ class E5ProjectionService:
                 db = uow.require_session()
                 await lock_owner(db, owner)
                 state = await db.get(RagUserState, owner, with_for_update=True)
+                if not (await read_workbench(db, owner)).enabled("knowledge"):
+                    continue
                 if state.status == "building" and state.job_id:
                     job = await db.get(Job, state.job_id)
                     if job is None or job.status in {"cancelled", "dead_letter", "succeeded"}:

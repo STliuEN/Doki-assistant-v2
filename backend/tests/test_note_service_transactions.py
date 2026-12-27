@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from app.db.transaction_context import register_post_commit
 from app.db.uow import SqlUnitOfWork
 from app.models.chat_history import Base
-from app.models.identity_domain import User
+from app.models.identity_domain import User, UserWorkbench
 from app.models.note import Note
 from app.schemas.models import NoteCreate
 from app.services.note_service import NoteService
@@ -31,7 +31,7 @@ async def _session_factory(database_path):
 
     async with engine.begin() as connection:
         await connection.run_sync(
-            lambda sync: Base.metadata.create_all(sync, tables=(User.__table__, Note.__table__))
+            lambda sync: Base.metadata.create_all(sync, tables=(User.__table__, UserWorkbench.__table__, Note.__table__))
         )
     factory = async_sessionmaker(engine, expire_on_commit=False)
     try:

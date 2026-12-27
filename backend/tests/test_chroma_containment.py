@@ -297,7 +297,7 @@ def test_note_dependency_returns_503_after_chroma_failure(monkeypatch) -> None:
     assert "unavailable" in exc_info.value.detail
 
 
-def test_background_model_failure_releases_note_dependency(monkeypatch) -> None:
+def test_background_model_failure_keeps_sql_notes_available(monkeypatch) -> None:
     manager = _BackgroundInitManager()
 
     async def fail_models():
@@ -307,9 +307,8 @@ def test_background_model_failure_releases_note_dependency(monkeypatch) -> None:
     asyncio.run(manager._initialize_all())
 
     assert manager.note_service_init_done.is_set()
-    assert manager.note_service_error.startswith("model initialization failed:")
+    assert manager.note_service_error is None
+    assert manager.embed_model is None and manager.vision_model is None
 
     monkeypatch.setattr(note_router, "init_manager", manager)
-    with pytest.raises(HTTPException) as exc_info:
-        asyncio.run(note_router.ensure_note_service())
-    assert exc_info.value.status_code == 503
+    assert asyncio.run(note_router.ensure_note_service()) is manager.note_service

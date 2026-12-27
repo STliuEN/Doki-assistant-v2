@@ -50,6 +50,10 @@ async def status(db, owner):
 
 
 async def queue_locked(db, owner, state, reason):
+    from app.core.workbench import read_workbench
+
+    if not (await read_workbench(db, owner)).enabled("knowledge"):
+        raise BusinessWriteError("module_disabled")
     if state.job_id:
         from app.models.job_domain import Job
         existing = await db.get(Job, state.job_id)

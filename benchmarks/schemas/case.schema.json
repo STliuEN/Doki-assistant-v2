@@ -28,6 +28,13 @@
       "type": "object",
       "required": ["model_script"],
       "properties": {
+        "workbench": {
+          "type": "object",
+          "properties": {
+            "disabled": { "type": "array", "uniqueItems": true, "items": { "type": "string" } }
+          },
+          "additionalProperties": false
+        },
         "model_script": { "type": "string", "minLength": 1 },
         "tool_data": {
           "type": "object",

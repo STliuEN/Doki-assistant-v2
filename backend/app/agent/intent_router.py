@@ -94,8 +94,16 @@ async def _ensure_index(
     """惰性构建/重建语义索引；embed_model 未就绪返回 False（触发非语义回退）。"""
     global _index_signature, _index_vector_dim
     from app.core.background_init import init_manager
+    from app.core.workbench import current_workbench
 
+    if not current_workbench().enabled("knowledge"):
+        return False, None, None, {}
     model = init_manager.embed_model
+    if model is None and init_manager._started:
+        try:
+            model = await asyncio.to_thread(init_manager.get_embedding)
+        except Exception:
+            logger.warning("向量模型不可用，使用关键词与对话模型路由")
     if model is None:
         return False, None, None, {}
     if not skill_ids:

@@ -4,6 +4,7 @@ from typing import Any
 from fastapi import HTTPException
 
 from app.core.logger_handler import logger
+from app.core.workbench import require_enabled
 from app.rag.rag_service import RagService
 from app.rag.reorder_service import reorder_service
 from app.services import session_manager as sm
@@ -17,6 +18,7 @@ class SessionQueryService:
 
     async def handle_rag_query(self, query: str, user_id: str, db=None) -> str:
         """处理 RAG 查询逻辑"""
+        require_enabled("knowledge")
         if any(os.getenv(name, "false").strip().lower() in {"1", "true", "yes", "on"}
                for name in ("E5_RAG_ENABLED", "E8_ENABLED")):
             from app.rag.projection.query import query_user

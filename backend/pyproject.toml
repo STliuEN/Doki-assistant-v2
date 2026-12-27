@@ -24,6 +24,7 @@ dependencies = [
     "alembic>=1.14,<2",
     "aiomysql>=0.3.2",
     "redis>=7.3.0",
+    "cryptography>=44",
     "python-jose~=3.5.0",
     # HTTP clients
     "requests~=2.32.5",
@@ -36,37 +37,48 @@ dependencies = [
     "langchain-classic>=1.0.0",
     "langchain-community~=0.4.1",
     "langchain-text-splitters~=1.1.1",
-    "langchain-chroma>=1.1.0",
+    "langchain-chroma>=1.1.0; sys_platform == 'win32'",
     "langchain-ollama>=1.0.1",
     "langchain-openai>=1.1.3",
     "langchain-dashscope>=0.1.8",
     "langgraph>=1.1.0",
     "langsmith>=0.7.22",
     "mcp>=1.9.0",
-    "chromadb>=1.5.0",
+    "chromadb>=1.5.0; sys_platform == 'win32'",
     "rank-bm25>=0.2.2",
     # Model providers / local inference
     "dashscope>=1.25.14",
-    "torch>=2.12.0",
-    "sentence-transformers>=5.3.0",
-    "transformers>=4.51.0",
-    "accelerate>=1.13.0",
-    "modelscope>=1.35.3",
+    "torch>=2.12.0; sys_platform == 'win32'",
+    "sentence-transformers>=5.3.0; sys_platform == 'win32'",
+    "transformers>=4.51.0; sys_platform == 'win32'",
+    "accelerate>=1.13.0; sys_platform == 'win32'",
+    "modelscope>=1.35.3; sys_platform == 'win32'",
     "tqdm>=4.67.0",
     # Document parsing
-    "pypdf>=6.9.2",
-    "unstructured[docx,md,pdf,pptx]>=0.22.20",
-    "python-magic>=0.4.27",
+    "python-docx>=1.2.0; sys_platform == 'win32'",
+    "pypdf>=6.9.2; sys_platform == 'win32'",
+    "unstructured[docx,md,pdf,pptx]>=0.22.20; sys_platform == 'win32'",
+    "python-magic>=0.4.27; sys_platform == 'win32'",
     "python-magic-bin>=0.4.14; sys_platform == 'win32' or sys_platform == 'darwin'",
     # PDF image extraction / multimodal page handling
-    "pymupdf>=1.25.0",
+    "pymupdf>=1.25.0; sys_platform == 'win32'",
     "pillow>=10.0.0",
-    "imagehash>=4.3.0",
+    "imagehash>=4.3.0; sys_platform == 'win32'",
     "argon2-cffi>=23.1,<26",
 ]
 
 # 开发依赖
 [project.optional-dependencies]
+retrieval = [
+    "langchain-chroma>=1.1.0; sys_platform == 'linux'",
+    "chromadb>=1.5.0; sys_platform == 'linux'",
+    "pypdf>=6.9.2; sys_platform == 'linux'",
+    "python-magic>=0.4.27; sys_platform == 'linux'",
+    "pymupdf>=1.25.0; sys_platform == 'linux'",
+    "imagehash>=4.3.0; sys_platform == 'linux'",
+    "python-docx>=1.2.0; sys_platform == 'linux'",
+    "unstructured[md,pptx]>=0.22.20; sys_platform == 'linux'",
+]
 dev = [
     "aiosqlite>=0.20.0",
     "pytest>=7.0.0",
@@ -103,10 +115,10 @@ url = "https://download.pytorch.org/whl/cu132"
 explicit = true
 
 [tool.uv.sources]
-torch = { index = "pytorch-cu132" }
+torch = { index = "pytorch-cu132", marker = "sys_platform == 'win32'" }
 
 [tool.uv]
-environments = ["sys_platform == 'win32'"]
+environments = ["sys_platform == 'win32'", "sys_platform == 'linux' and platform_machine == 'x86_64'"]
 cache-dir = "../.uv-cache"
 python-downloads = "never"
 python-preference = "only-system"

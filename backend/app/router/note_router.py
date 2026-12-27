@@ -309,24 +309,14 @@ async def regenerate_tags(
     if not note:
         return success_response(message="笔记不存在")
 
-    from uuid import uuid4
+    from app.db.transaction_context import persist_service_write
+    from app.jobs.note_queue import enqueue_enrichment
 
-    from app.db.business_authority import uses_business_authority
-    if uses_business_authority(db):
-        from app.db.transaction_context import persist_service_write
-        from app.jobs.repository import JobRepository
-        event_id = str(uuid4())
-        repository = JobRepository(db)
-        result = await repository.enqueue(
-            job_type="e4.note.enrich",
-            owner_scope_type="user",
-            owner_scope_id=user_id,
-            idempotency_key=event_id,
-            payload={"schema_version": 1, "entity_type": "notes", "entity_id": note_id, "owner_id": user_id, "event_id": event_id, "force": True},
-            payload_schema_version=1,
-        )
+    job = await enqueue_enrichment(db, user_id, note_id, force=True)
+    if job is not None:
         await persist_service_write(db)
-        return success_response(message="Tag generation queued", data={"job_id": result.job.id, "status": result.job.status})
+        return success_response(message="Tag generation queued", data={"job_id": job.id, "status": job.status})
+
     import asyncio
     asyncio.create_task(init_manager.note_service._auto_tag_and_review(note_id, user_id, note.content))
     return success_response(message="标签生成任务已提交")

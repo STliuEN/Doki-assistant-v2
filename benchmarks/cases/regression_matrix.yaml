@@ -33,6 +33,17 @@ matrices:
         min_score: 0.95
       tags: [regression, agent, no_external_network]
     rows:
+      - id: optional_research_disabled
+        title: Disabled note and retrieval modules leave only the granted system tools
+        input:
+          skill_ids: [note_writer, note_research, knowledge_research, system_context]
+          routed_skill_ids: null
+        fixtures:
+          workbench: {disabled: [notes, knowledge]}
+        expect:
+          routing_contract:
+            exact_skill_ids: [system_context]
+            exact_tool_ids: [current_time, user_info]
       - {id: empty_like_punctuation, title: Punctuation-only input, input: {query: "...？！"}}
       - {id: unicode_emoji, title: Unicode and emoji input, input: {query: "你好 👋 café résumé"}}
       - {id: multiline, title: Multiline input, input: {query: "第一行\n第二行\n第三行"}}

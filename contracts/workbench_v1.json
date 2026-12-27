@@ -1,0 +1,197 @@
+{
+  "version": 1,
+  "path": "/api/workbench",
+  "methods": [
+    "GET",
+    "PUT"
+  ],
+  "owner": "authenticated_user",
+  "semantics": {
+    "PUT": "replace",
+    "hidden": "navigation_only",
+    "disabled": "deny_module_tools_and_jobs_keep_data",
+    "authorization": "intersection_of_grants_and_workbench",
+    "high_risk": [
+      "confirm",
+      "block"
+    ]
+  },
+  "defaults": {
+    "home": "chat",
+    "order": [
+      "chat",
+      "translate",
+      "sessions",
+      "skills",
+      "tools",
+      "memory",
+      "notes",
+      "knowledge"
+    ],
+    "hidden": [],
+    "disabled": [],
+    "default_model_id": null,
+    "workspace_prompt": "",
+    "translation_glossary": "",
+    "note_tools": true,
+    "retrieval_tool": true,
+    "mcp_tools": true,
+    "doki_rag_mcp": false,
+    "confirmation": "confirm"
+  },
+  "modules": [
+    {
+      "id": "chat",
+      "version": 1,
+      "route": "/chat",
+      "dependencies": [
+        "model"
+      ],
+      "tools": [],
+      "jobs": [],
+      "events": [],
+      "steps": [],
+      "scope": "user",
+      "execution": "stream"
+    },
+    {
+      "id": "translate",
+      "version": 1,
+      "route": "/translate",
+      "dependencies": [
+        "model"
+      ],
+      "tools": [],
+      "jobs": [],
+      "events": [
+        "translation.requested"
+      ],
+      "steps": [
+        "validate",
+        "select_model",
+        "apply_glossary",
+        "translate",
+        "preview",
+        "export"
+      ],
+      "scope": "user",
+      "execution": "stream"
+    },
+    {
+      "id": "sessions",
+      "version": 1,
+      "route": "/sessions",
+      "dependencies": [
+        "chat"
+      ],
+      "tools": [],
+      "jobs": [],
+      "events": [],
+      "steps": [],
+      "scope": "user",
+      "execution": "request"
+    },
+    {
+      "id": "skills",
+      "version": 1,
+      "route": "/skills",
+      "dependencies": [],
+      "tools": [],
+      "jobs": [],
+      "events": [],
+      "steps": [],
+      "scope": "admin-managed",
+      "execution": "request"
+    },
+    {
+      "id": "tools",
+      "version": 1,
+      "route": "/tools",
+      "dependencies": [],
+      "tools": [
+        "current_time",
+        "user_info"
+      ],
+      "jobs": [],
+      "events": [],
+      "steps": [],
+      "scope": "admin-managed",
+      "execution": "request"
+    },
+    {
+      "id": "memory",
+      "version": 1,
+      "route": "/memory",
+      "dependencies": [],
+      "tools": [
+        "archive_memory",
+        "complete_memory",
+        "create_memory",
+        "delete_memory",
+        "generate_review_question",
+        "get_memory",
+        "list_memories",
+        "mark_memory_reviewed",
+        "postpone_memory",
+        "today_reviews",
+        "update_memory"
+      ],
+      "jobs": [],
+      "events": [],
+      "steps": [],
+      "scope": "user",
+      "execution": "request"
+    },
+    {
+      "id": "notes",
+      "version": 1,
+      "route": "/notes",
+      "dependencies": [],
+      "tools": [
+        "create_note",
+        "note_stats",
+        "search_notes",
+        "related_notes"
+      ],
+      "jobs": [
+        "e4.note.enrich"
+      ],
+      "events": [],
+      "steps": [],
+      "scope": "user",
+      "execution": "request"
+    },
+    {
+      "id": "knowledge",
+      "version": 1,
+      "route": "/knowledge",
+      "dependencies": [
+        "embedding",
+        "chroma"
+      ],
+      "tools": [
+        "rag_summary"
+      ],
+      "jobs": [
+        "e4.note.project",
+        "e4.knowledge.project",
+        "e4.embedding.rebuild",
+        "e5.rag.rebuild"
+      ],
+      "events": [],
+      "steps": [],
+      "scope": "user",
+      "execution": "worker"
+    }
+  ],
+  "translation": {
+    "path": "/api/translate/dialogue/stream",
+    "method": "POST",
+    "event": "translation.requested",
+    "output": "text/event-stream",
+    "done": "translation.completed",
+    "error": "translation.failed",
+    "export": "explicit_after_done",
+    "save_note": "explicit_requires_notes"
+  }
+}

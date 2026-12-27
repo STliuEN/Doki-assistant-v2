@@ -13,6 +13,7 @@ from langchain_core.tools import BaseTool
 from app.agent.mcp.adapter import make_langchain_tool
 from app.agent.mcp.registry import mcp_tool_registry
 from app.core.logger_handler import logger
+from app.core.workbench import allows_tool, current_workbench, needs_confirmation
 from app.skills.registry import RuntimeSkill as SkillDefinition
 from app.skills.registry import SkillRegistrySnapshot, standard_skill_registry
 from app.skills.resource_tools import build_resource_tools
@@ -53,7 +54,7 @@ class ToolDefinition:
             "is_default": self.is_default,
             "visibility": self.visibility,
             "risk_level": self.risk_level,
-            "requires_confirmation": self.requires_confirmation,
+            "requires_confirmation": needs_confirmation(self),
             "timeout_seconds": self.timeout_seconds,
             "max_output_chars": self.max_output_chars,
             "instructions": self.instructions,
@@ -230,11 +231,11 @@ class ToolRegistry:
     def get(self, tool_id: str) -> ToolDefinition:
         return self._tools[tool_id]
 
-    def public_catalog(self, *, include_private: bool = False) -> list[dict]:
+    def public_catalog(self, *, include_private: bool = False, for_chat: bool = False) -> list[dict]:
         return [
             tool.to_public_dict()
             for tool in self.all()
-            if include_private or tool.visibility == "public"
+            if (include_private or tool.visibility == "public") and (not for_chat or allows_tool(tool))
         ]
 
     def reload(self) -> None:
@@ -329,6 +330,9 @@ class SkillRegistry:
         valid_skill_ids = list(resolved_skills)
         valid_tool_ids = self._validate_ids(selected_tool_ids, self.tool_registry.ids(), "tool_ids") or []
 
+        if any(not allows_tool(self.tool_registry.get(tid)) for tid in valid_tool_ids):
+            raise ValueError("A selected tool is disabled in the workbench")
+
         granted_tool_ids: list[str] = []
         skill_prompts: list[str] = []
         granted_by_skill: dict[str, list[str]] = {}
@@ -370,6 +374,7 @@ class SkillRegistry:
             for tool in self.tool_registry.all()
             if (
                 tool.id in selected_tool_id_set
+                and allows_tool(tool)
                 and tool.enabled
                 and tool.available
                 and (tool.visibility == "public" or allow_private)
@@ -419,7 +424,7 @@ class SkillRegistry:
         # B-level resources are exposed lazily through host-provided read-only
         # tools bound to the exact immutable package versions in this run.
         resource_skills = [resolved_skills[skill_id] for skill_id in valid_skill_ids if resolved_skills[skill_id].resources]
-        if resource_skills:
+        if resource_skills and current_workbench().permits("skill_read_resource"):
             from app.agent.tool_guard import wrap_host_tool
 
             tools.extend(wrap_host_tool(tool) for tool in build_resource_tools(resource_skills))

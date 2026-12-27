@@ -57,6 +57,8 @@ class AgentFactory:
             logger.info(f"Agent using user model config: {model_config.provider} / {model_config.model_name}")
             return create_chat_model_from_config(model_config, streaming=True)
 
+        if not custom_model:
+            return create_chat_model_from_config(None, streaming=True)
         llm_type = os.getenv("LLM_TYPE", "ALIYUN").upper()
 
         if llm_type == "OLLAMA":
