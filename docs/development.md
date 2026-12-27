@@ -31,7 +31,7 @@ npm --prefix front ci
 
 ### 首次建库或升级工作台
 
-当前代码要求数据库版本为 `20261216_0012_workbench`。[迁移 0012](../backend/alembic/versions/20261216_0012_workbench.py) 新增按用户保存偏好的 `user_workbenches` 表。启动器不会自动升级数据库。
+当前代码要求数据库版本为 `20261227_0013_music`。[迁移 0013](../backend/alembic/versions/20261227_0013_music.py) 为 `user_workbenches` 新增独立的 `music_access` 列，并把默认停用的音乐模块追加到原有排序末尾。启动器不会自动升级数据库。
 
 对空库或已经由 Alembic 管理的旧库，先启动并核对 **Doki 专用 MySQL 实例** 与 `backend/.env` 中的目标，停止同库旧服务并备份已有数据。确认当前会话未设置 `ENV=test` 后，在仓库根目录执行以下命令。已有业务表但没有版本记录的数据库需要先核对表结构和迁移历史。
 
@@ -46,6 +46,8 @@ Pop-Location
 确认版本已到达上述唯一 head 后再启动应用。登录后前往「系统设置 → 我的工作台」，按照[独立翻译示例](workbench.md)验证保存和重新登录。也可以按 [Docker 部署与恢复](docker-readiness.md)使用独立的 Linux 容器和专用数据卷，默认入口为 `http://127.0.0.1:18081`。
 
 容器环境在 API 和 Worker 同时设置 `DOKI_SQL_WORKER_ENABLED=true`，由 `python -m app.jobs.worker` 消费 SQL 笔记补全任务。常规本机开发保留进程内补全。不要只给 API 设置此开关，否则任务会持续排队。Linux 上单独运行完整后端测试时使用 `uv sync --project backend --frozen --extra dev --extra retrieval`，执行测试时也保留两个 extra。
+
+[音乐制作工作台](song-studio-hub-integration.md#本地配置与使用)仅在 Windows 单进程 API 上按需连接受信任的 Song Studio Hub。没有配置时保持停用。恢复备份前先停掉 API，恢复后重新启动并由本人确认授权。
 
 ### 方式一：单终端一键启动（推荐）
 

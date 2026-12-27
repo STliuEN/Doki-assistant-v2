@@ -44,7 +44,7 @@ docker @src exec -T worker python -m app.jobs.worker --health
 | --- | --- |
 | MySQL 8 | 仅在项目网络中开放。`database` 卷保存账户、笔记、配置、任务、审计、原文、SQL 媒体与 Skill 存档。应用使用 `doki_app` 连接 `doki_assistant`，不使用 root。 |
 | Redis | 生产限流依赖，故障时业务请求返回 503。恢复后重新检查认证请求。全局 IP 预算仍会覆盖共享网关，路由预算按已认证账户、方法和路由模板区分。 |
-| migrate | 等待数据库健康后运行一次 `alembic upgrade head`。退出码 0 后才允许 API、Worker 启动。当前 head 为 `20261216_0012_workbench`。失败先查 `docker @src logs migrate`，核对目标和版本后再重试。 |
+| migrate | 等待数据库健康后运行一次 `alembic upgrade head`。退出码 0 后才允许 API、Worker 启动。当前 head 为 `20261227_0013_music`。失败先查 `docker @src logs migrate`，核对目标和版本后再重试。 |
 | API | 单实例，独占 `chroma` 卷。`/health/live` 检查进程，`/health/ready` 提供依赖详情。Compose 要求 MySQL、Redis 和 Skill 存储全部就绪。可选检索不可用时重建返回 503，对话和翻译仍可用。 |
 | [SQL Worker](../backend/app/jobs/worker.py) | 单实例，仅消费 `e4.note.enrich`。探针报告进程锁、心跳对应的状态、积压、最近轮询与完成时间。`/health/runner` 仅反映 API 进程。发生故障时查看 `docker @src logs worker` 及独立探针。 |
 | Web | [Nginx](../deploy/nginx.conf) 同源代理 `/api`、`/health`、`/file`。SSE 关闭缓冲，读超时 600 秒。代理请求上限 210 MiB，应用按单文件 20 MiB、批次 200 MiB 校验知识库上传。 |

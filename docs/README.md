@@ -17,7 +17,7 @@
 ## 产品方向
 
 - [产品方向与部署路线](product-direction-workbench.md)说明 P0 到 P1.4 的交付范围和后续云端与音乐制作计划。
-- [P1.5 音乐制作工作台设计](song-studio-hub-integration.md)说明如何通过 Song Studio Hub 查看工程进度、筛选待复核的声部和保存制作记录。方案已确认，功能尚未开发。
+- [P1.5 音乐制作工作台](song-studio-hub-integration.md)说明如何在 Windows 本机分别授权查看工程进度和资源，筛选声部或撤销访问。报告保存与导出仍在规划中。
 - [Docker 部署与恢复](docker-readiness.md)提供本地 Compose 启动、独立 Worker 排障、加密备份和双账户恢复演练。
 
 ## 协作与规范
