@@ -11,7 +11,7 @@ interface RefreshResponse {
   data: { token: string }
 }
 
-type RetryableRequest = InternalAxiosRequestConfig & { _authRetry?: boolean }
+type RetryableRequest = InternalAxiosRequestConfig & { _authRetry?: boolean; _session?: string }
 
 const client = axios.create({
   baseURL: '',
@@ -20,15 +20,22 @@ const client = axios.create({
   headers: { 'Content-Type': 'application/json' },
 })
 
-client.interceptors.request.use((config) => {
+function currentSession() {
+  return JSON.stringify([useUserStore.getState().sessionVersion, currentOwner()])
+}
+
+// Capture the session before yielding, even if a logout follows the API call immediately.
+client.interceptors.request.use((config: RetryableRequest) => {
+  config._session ??= currentSession()
+  if (config._session !== currentSession()) throw new Error('Session changed')
   const token = getAccessToken()
   if (token) {
     config.headers.Authorization = `Bearer ${token}`
   }
   return config
-})
+}, error => { throw error }, { synchronous: true })
 
-let refreshRequest: Promise<string> | null = null
+let refreshRequest: { session: string; promise: Promise<string> } | null = null
 
 function currentOwner() {
   const user = useUserStore.getState().userInfo
@@ -36,14 +43,15 @@ function currentOwner() {
 }
 
 const refreshAccessToken = async () => {
-  if (!refreshRequest) {
+  const session = currentSession()
+  if (refreshRequest?.session !== session) {
     const owner = currentOwner()
-    refreshRequest = axios
+    const promise = axios
       .post<RefreshResponse>(endpoints.refreshToken, undefined, { withCredentials: true })
       .then(({ data }) => {
         if (!data.data?.token) throw new Error('Refresh response missing access token')
         // A second tab can replace the refresh cookie. Never replay an old account's action under a new subject.
-        if (owner !== currentOwner()) throw new Error('Account changed')
+        if (session !== currentSession()) throw new Error('Session changed')
         if (owner) {
           const payload = data.data.token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')
           if (JSON.parse(atob(payload)).sub !== owner) throw new Error('Account changed')
@@ -52,23 +60,27 @@ const refreshAccessToken = async () => {
         return data.data.token
       })
       .finally(() => {
-        refreshRequest = null
+        if (refreshRequest?.session === session) refreshRequest = null
       })
+    refreshRequest = { session, promise }
   }
-  return refreshRequest
+  return refreshRequest.promise
 }
 
 let restoreRequest: Promise<void> | null = null
 export const restoreSession = () => {
   if (!restoreRequest) {
+    const session = currentSession()
     restoreRequest = (async () => {
       try {
         const token = await refreshAccessToken()
+        if (session !== currentSession()) return
         const response = await client.get<ApiResponse<UserInfo>>(endpoints.profile)
+        if (session !== currentSession()) return
         if (!response.data.data) throw new Error('Session profile unavailable')
         useUserStore.getState().login(token, response.data.data)
       } catch {
-        clearAuthState()
+        if (session === currentSession()) clearAuthState()
       }
     })().finally(() => { restoreRequest = null })
   }
@@ -86,24 +98,28 @@ const clearAuthAndRedirect = () => {
 }
 
 client.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    if ((response.config as RetryableRequest)._session !== currentSession()) throw new Error('Session changed')
+    return response
+  },
   async (error: AxiosError) => {
     const request = error.config as RetryableRequest | undefined
+    if (!request || request._session !== currentSession()) throw error
     const canRefresh = Boolean(
-        request
-        && !request._authRetry
+        !request._authRetry
         && !request.url?.includes(endpoints.refreshToken)
         && !isPublicAuthEndpoint(request.url)
     )
 
-    if (error.response?.status === 401 && canRefresh && request) {
+    if (error.response?.status === 401 && canRefresh) {
       request._authRetry = true
       try {
         const token = await refreshAccessToken()
+        if (request._session !== currentSession()) throw error
         request.headers.Authorization = `Bearer ${token}`
         return client(request)
       } catch {
-        clearAuthAndRedirect()
+        if (request._session === currentSession()) clearAuthAndRedirect()
       }
     } else if (error.response?.status === 401) {
       clearAuthAndRedirect()
@@ -113,6 +129,7 @@ client.interceptors.response.use(
 )
 
 export const authFetch = async (input: string, init: RequestInit = {}): Promise<Response> => {
+  const session = currentSession()
   const buildInit = (token: string | null): RequestInit => {
     const headers = new Headers(init.headers)
     if (token) {
@@ -126,6 +143,7 @@ export const authFetch = async (input: string, init: RequestInit = {}): Promise<
   }
 
   const response = await fetch(input, buildInit(getAccessToken()))
+  if (session !== currentSession()) throw new Error('Session changed')
   if (response.status !== 401) {
     return response
   }
@@ -146,17 +164,18 @@ export const authFetch = async (input: string, init: RequestInit = {}): Promise<
   try {
     freshToken = await refreshAccessToken()
   } catch (err) {
-    if (!init.signal?.aborted) {
+    if (!init.signal?.aborted && session === currentSession()) {
       clearAuthAndRedirect()
     }
     throw err
   }
 
-  if (init.signal?.aborted) {
+  if (session !== currentSession() || init.signal?.aborted) {
     throw new DOMException('The operation was aborted.', 'AbortError')
   }
 
   const retried = await fetch(input, buildInit(freshToken))
+  if (session !== currentSession()) throw new Error('Session changed')
   if (retried.status === 401 && !init.signal?.aborted) {
     clearAuthAndRedirect()
   }
