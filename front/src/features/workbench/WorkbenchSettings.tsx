@@ -13,7 +13,10 @@ const switches = ['note_tools', 'retrieval_tool', 'mcp_tools', 'doki_rag_mcp'] a
 export default function WorkbenchSettings() {
   const { t } = useTranslation()
   const { config, local_connector_available, save } = useWorkbench()
-  const [draft, setDraft] = useState(config)
+  const [edit, setEdit] = useState<{ base: string; draft: WorkbenchConfig } | null>(null)
+  const draft = edit?.draft ?? config
+  const snapshot = JSON.stringify(config)
+  const conflict = edit !== null && edit.base !== snapshot
   const [models, setModels] = useState<ModelConfig[]>([])
   const [modelError, setModelError] = useState(false)
   const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle')
@@ -30,7 +33,7 @@ export default function WorkbenchSettings() {
     const next = { ...draft, ...patch }
     const choices = visible(next)
     if (choices.length && !choices.includes(next.home)) next.home = choices[0]
-    setDraft(next)
+    setEdit(JSON.stringify(next) === snapshot ? null : { base: edit?.base ?? snapshot, draft: next })
     setState('idle')
   }
 
@@ -47,17 +50,18 @@ export default function WorkbenchSettings() {
   }
 
   async function submit() {
-    if (!pages.length) return
+    if (!pages.length || conflict) return
     setState('saving')
     try {
       await save(draft)
+      setEdit(null)
       setState('saved')
     } catch {
       setState('failed')
     }
   }
 
-  const dirty = JSON.stringify(draft) !== JSON.stringify(config)
+  const dirty = edit !== null
   return (
     <section className="rounded-lg border border-[var(--color-border)] bg-[var(--color-card)] p-5 text-sm text-[var(--color-text)]">
       <h2 className="mb-5 flex items-center gap-2 text-base font-semibold">
@@ -149,10 +153,11 @@ export default function WorkbenchSettings() {
         </div>
         <div data-dirty={dirty} className="preferences-actions flex flex-wrap items-center justify-end gap-3 border-t border-[var(--color-border)] pt-4">
           {state === 'saved' && <span role="status" className="mr-auto flex items-center gap-1"><Check size={15} />{t('workbench.saved')}</span>}
-          {state === 'failed' && <span role="alert" className="mr-auto text-[var(--color-danger)]">{t('workbench.failed')}</span>}
-          <button type="button" disabled={!dirty} onClick={() => { setDraft(config); setState('idle') }}
+          {conflict && state !== 'saving' && <span role="alert" className="mr-auto text-[var(--color-danger)]">{t('workbench.conflict')}</span>}
+          {!conflict && state === 'failed' && <span role="alert" className="mr-auto text-[var(--color-danger)]">{t('workbench.failed')}</span>}
+          <button type="button" disabled={!dirty} onClick={() => { setEdit(null); setState('idle') }}
             className="disabled:opacity-40">{t('workbench.reset')}</button>
-          <button type="button" disabled={!pages.length || !dirty} onClick={submit}
+          <button type="button" disabled={!pages.length || !dirty || conflict} onClick={submit}
             className="rounded-md bg-[var(--color-accent)] px-4 py-2 font-medium text-white disabled:opacity-45">
             {t(state === 'saving' ? 'workbench.saving' : 'workbench.save')}
           </button>

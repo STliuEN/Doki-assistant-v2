@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import '../../i18n'
 import type { Workbench, WorkbenchConfig } from '../../api/workbench'
+import { invalidateMusic } from '../../api/music'
 import Sidebar from '../../components/layout/Sidebar'
 import RealtimeTranslate from '../../pages/RealtimeTranslate'
 import { ModulePage, WorkbenchHome, WorkbenchProvider } from './WorkbenchProvider'
@@ -50,6 +51,23 @@ afterEach(() => {
 })
 
 describe('workbench', () => {
+  it('follows refreshed preferences but never silently replaces a dirty form or newer settings', async () => {
+    render(<Page><WorkbenchSettings /></Page>)
+    await screen.findByLabelText('翻译术语表')
+    api.get.mockResolvedValueOnce(fixture({ translation_glossary: 'other tab', disabled: [] }))
+    invalidateMusic('workbench')
+    const input = await screen.findByDisplayValue('other tab')
+    fireEvent.change(input, { target: { value: 'my edit' } })
+    api.get.mockResolvedValueOnce(fixture({ translation_glossary: 'changed again' }))
+    invalidateMusic('workbench')
+    await screen.findByRole('alert')
+    expect(screen.getByDisplayValue('my edit')).toBe(input)
+    fireEvent.click(screen.getByRole('button', { name: '保存工作台' }))
+    expect(api.save).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: '撤销修改' }))
+    expect(screen.getByDisplayValue('changed again')).toBeTruthy()
+  })
+
   it('saves one configuration, changes the home on disable, and keeps settings accessible', async () => {
     render(<Page><Sidebar collapsed={false} onToggle={() => {}} /><WorkbenchSettings /></Page>)
     fireEvent.click(await screen.findByLabelText('AI 对话 启用'))

@@ -1,6 +1,7 @@
 const enUS = {
   app: { name: 'Doki Assistant' },
   workbench: {
+    conflict: 'Settings changed in another tab. Copy any edits you want to keep, then discard changes to load the latest settings.',
     title: 'My workbench', loading: 'Loading workbench…', loadFailed: 'Could not load your workbench', retry: 'Retry',
     home: 'Home', navigation: 'Modules and navigation', hint: 'Hide removes the sidebar link. Disable blocks access and calls while keeping existing data.',
     indexHint: 'Disabling Notes or Knowledge Base pauses indexing for that module. If content changes, check the model settings in Knowledge Base and rebuild the index after re-enabling it.',

@@ -1,6 +1,7 @@
 const zhCN = {
   app: { name: 'Doki Assistant' },
   workbench: {
+    conflict: '其他页面已更新工作台。请先复制要保留的内容，再点「撤销修改」载入最新设置。',
     title: '我的工作台', loading: '正在载入工作台…', loadFailed: '工作台配置加载失败', retry: '重试',
     home: '首页', navigation: '模块与导航', hint: '隐藏只移除侧栏入口。停用会同时阻止访问和调用，保留已有数据。',
     indexHint: '停用笔记或知识库会暂停相应的索引更新。如果内容有变化，重新启用后请在知识库核对模型配置并重建索引。',
