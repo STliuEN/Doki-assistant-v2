@@ -25,10 +25,13 @@
    - `rag_user_states`：维护 `status`（`building` / `ready` / `failed`）、`revision`、`query_revision`、`index_config`、`query_config`、`source_digest`。仅当投影完整落盘且校验通过后才置为 `ready`。
    - `rag_generation_heads`：维护 `(owner_scope_type='user', owner_scope_id, index_kind)` 的 `active_generation_id` 与 `staging_generation_id`。切换完成后必须清空 `staging_generation_id`。
    - `rag_generations` 与 `rag_artifacts`：维护 `collection_name`（匹配 `^e5_(knowledge|notes)_[a-f0-9]{32}$`）、`manifest_digest`、`embedding_config`、`receipt`、`chunk_count`、`cleanup_status`。
-2. **Chroma 集合与切片元数据**：
+2. **查询 Embedding 身份**（契约 `query_embedding`，1.1.0 起）：
+   - `rag_artifacts.embedding_config` 必须恰好包含 `provider`、`model_type`、`model_name`、`base_url`、`model_digest`、`dimension`、`normalization`、`preprocessing`，且 `rag_generations.embedding_fingerprint` 等于它按契约算法得出的指纹。
+   - 这份记录是检索面生成查询向量的唯一依据。检索面不读自己的 Embedding 环境变量；记录与 `user_embedding_configs`、receipt 或 Ollama 实际安装的模型 digest 任一不一致时，返回降级。
+3. **Chroma 集合与切片元数据**：
    - 集合 metadata 必须包含 `e5_owner`、`e5_generation`、`e5_kind`（可选 `e5_format: 1`）。
    - 每条切片 metadata 必须包含 `user_id`、`generation`、`chunk_id`、`source_id`、`source_digest`、`index_kind`、`position`、`title`、`page`。
-3. **契约变更纪律**：
+4. **契约变更纪律**：
    - 凡修改上述表结构、字段语义、Chroma 集合命名或切片 metadata，**必须先升级契约版本**并在 `Doki-assistant-v2` 与 `doki-rag-mcp` 两侧同步更新契约测试，严禁静默破坏只读检索面。
 
 ---
@@ -72,7 +75,7 @@ servers:
 ### 安全边界
 
 - **防越权**：`doki-rag-mcp` 的工具入参不暴露可由 LLM 填写的 `user_id`；单用户本地模式通过 `DOKI_RAG_OWNER_ID` 绑定，多用户部署时须由 Doki 宿主侧受信任认证上下文注入 owner。
-- **按需唤醒协同**：`doki-rag-mcp` 支持 `OPENAI_COMPATIBLE` Embedding（回环地址自动绕过系统代理），可与本地按需唤醒网关（如 `http://127.0.0.1:8088/v1`）无缝配合，闲置 0 显存、0 模型内存。
+- **模型选择**：查询向量由建库记录指定的 Ollama 模型生成。可选的 HyDE 和摘要功能使用独立的对话模型配置，不影响查询向量。
 
 ---
 
@@ -95,11 +98,20 @@ servers:
 ### 调用行为
 
 - 每次检索都新起一个 `stdio` 子进程 `uv run --project <DOKI_RAG_MCP_PROJECT_DIR> --frozen doki-rag-mcp`，调用 `rag_search`（`top_k=6`，开启 BM25，`include_notes` 跟随账户的笔记启用状态，停用时明确传 `false`）。
-- 子进程只拿到这些环境变量：MCP SDK 默认继承的系统变量（如 `PATH`）、Doki 进程中 `MYSQL_*` 和 `EMBED_*` 前缀的变量、`DOKI_CHROMA_PERSIST_DIRECTORY`、`DOKI_RAG_OWNER_ID`。`OPENAI_COMPATIBLE_EMBED_*` 和 `OLLAMA_BASE_URL` 目前不会转发，子进程使用 `doki-rag-mcp` 自己的默认值。
+- 除 MCP SDK 默认继承的系统变量（如 `PATH`）外，Doki 只传入 `MYSQL_*`、`DOKI_CHROMA_PERSIST_DIRECTORY` 和 `DOKI_RAG_OWNER_ID`。查询 Embedding 配置从建库记录读取（见第 2 节）。
 - `DOKI_RAG_OWNER_ID` 取自当前认证用户，必须是规范的小写 UUID。缺少认证上下文，或模型传入的 `user_id` 与认证用户不一致时，工具直接返回错误，不发起检索。
 - `doki-rag-mcp` 返回 `status='degraded'` 时，工具把 `degraded_reason` 返回给 Agent；子进程启动失败或调用出错时返回“检索服务暂不可用”。两种情况都不会回退到内部检索。
+
+### 前置条件
+
+- 检索面只读 E5 投影。建库时，Doki 需启用 `E5_RAG_ENABLED=true` 并运行已注册 `e5.rag.rebuild` 的任务消费者。普通 MySQL 直连模式下，单独使用 `--runner` 或独立笔记 Worker 都不会构建 E5 投影，详见[开发指南](development.md)。投影未就绪时返回 `rag_rebuild_in_progress`。
+- E5 投影目前只支持 Ollama Embedding。建库记录里 `base_url` 指向的 Ollama 需要在线，并且已安装记录的模型、digest 一致。重新拉取模型导致 digest 变化后返回 `rag_embedding_changed`，需要重建投影。
 
 ### 对应测试
 
 - [`backend/tests/test_rag_mcp_bridge.py`](../backend/tests/test_rag_mcp_bridge.py)：owner 注入与校验、降级提示。
-- [`backend/tests/test_rag_projection_storage_contract.py`](../backend/tests/test_rag_projection_storage_contract.py)：ORM 表结构、Chroma 集合与切片 metadata 符合存储契约 v1；[`mcp.example.yaml`](../backend/app/config/mcp.example.yaml) 中的 `doki_rag_mcp` 示例默认关闭、只开放只读工具、路径用占位符。
+- [`backend/tests/test_rag_projection_storage_contract.py`](../backend/tests/test_rag_projection_storage_contract.py)：
+  - ORM 表结构、Chroma 集合与切片 metadata 符合存储契约；
+  - 指纹算法与契约测试向量一致；
+  - 真实重建写入的 `embedding_config`、指纹和 receipt 满足契约 `query_embedding`；
+  - [`mcp.example.yaml`](../backend/app/config/mcp.example.yaml) 中的 `doki_rag_mcp` 示例默认关闭、只开放只读工具、路径用占位符。
