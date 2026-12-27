@@ -58,6 +58,17 @@ describe('authentication response handling', () => {
     expect(useUserStore.getState()).not.toHaveProperty('refreshToken')
   })
 
+  it('never replays a music action with another account’s refreshed token', async () => {
+    useUserStore.getState().setUserInfo({ id: 'alice', username: 'a', email: 'a@test.invalid' })
+    const adapter = vi.fn(unauthorized)
+    client.defaults.adapter = adapter
+    const token = 'header.' + btoa(JSON.stringify({ sub: 'bob' })) + '.signature'
+    vi.spyOn(axios, 'post').mockResolvedValue({ data: { data: { token } } })
+    await expect(client.delete('/api/music/access/project')).rejects.toBeDefined()
+    expect(adapter).toHaveBeenCalledTimes(1)
+    expect(useUserStore.getState().isLogin).toBe(false)
+  })
+
   it('clears the complete auth state when refresh fails', async () => {
     client.defaults.adapter = (async (config) => unauthorized(config)) as AxiosAdapter
     vi.spyOn(axios, 'post').mockRejectedValue(new Error('revocation store unavailable'))

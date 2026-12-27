@@ -30,12 +30,24 @@ client.interceptors.request.use((config) => {
 
 let refreshRequest: Promise<string> | null = null
 
+function currentOwner() {
+  const user = useUserStore.getState().userInfo
+  return user?.id || user?.user_id || user?.uuid
+}
+
 const refreshAccessToken = async () => {
   if (!refreshRequest) {
+    const owner = currentOwner()
     refreshRequest = axios
       .post<RefreshResponse>(endpoints.refreshToken, undefined, { withCredentials: true })
       .then(({ data }) => {
         if (!data.data?.token) throw new Error('Refresh response missing access token')
+        // A second tab can replace the refresh cookie. Never replay an old account's action under a new subject.
+        if (owner !== currentOwner()) throw new Error('Account changed')
+        if (owner) {
+          const payload = data.data.token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')
+          if (JSON.parse(atob(payload)).sub !== owner) throw new Error('Account changed')
+        }
         useUserStore.getState().setToken(data.data.token)
         return data.data.token
       })
