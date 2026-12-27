@@ -58,6 +58,61 @@ describe('authentication response handling', () => {
     expect(useUserStore.getState()).not.toHaveProperty('refreshToken')
   })
 
+  it('never replays a music action with another account’s refreshed token', async () => {
+    useUserStore.getState().setUserInfo({ id: 'alice', username: 'a', email: 'a@test.invalid' })
+    const adapter = vi.fn(unauthorized)
+    client.defaults.adapter = adapter
+    const token = 'header.' + btoa(JSON.stringify({ sub: 'bob' })) + '.signature'
+    vi.spyOn(axios, 'post').mockResolvedValue({ data: { data: { token } } })
+    await expect(client.delete('/api/music/access/project')).rejects.toBeDefined()
+    expect(adapter).toHaveBeenCalledTimes(1)
+    expect(useUserStore.getState().isLogin).toBe(false)
+  })
+
+  it.each(['axios', 'fetch'])('discards late %s 401s without refreshing or signing out the new account', async kind => {
+    useUserStore.getState().login('first', { id: 'alice', username: 'a', email: 'a@test.invalid' })
+    const started = Promise.withResolvers<void>()
+    const release = Promise.withResolvers<void>()
+    const refresh = vi.spyOn(axios, 'post').mockRejectedValue(new Error('unexpected refresh'))
+    const delay = async () => {
+      started.resolve()
+      await release.promise
+    }
+    client.defaults.adapter = async config => {
+      await delay()
+      return unauthorized(config)
+    }
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => {
+      await delay()
+      return new Response(null, { status: 401 })
+    })
+    const pending = kind === 'axios'
+      ? client.put('/protected', { title: 'draft' })
+      : authFetch('/protected', { method: 'POST', body: 'draft' })
+    await started.promise
+    useUserStore.getState().login('second', { id: 'bob', username: 'b', email: 'b@test.invalid' })
+    release.resolve()
+    await expect(pending).rejects.toBeDefined()
+    expect(refresh).not.toHaveBeenCalled()
+    expect(useUserStore.getState().token).toBe('second')
+  })
+
+  it('discards an outstanding refresh after logout and re-login even with the same account', async () => {
+    const user = { id: 'alice', username: 'a', email: 'a@test.invalid' }
+    useUserStore.getState().login('first', user)
+    const adapter = vi.fn(unauthorized)
+    client.defaults.adapter = adapter
+    vi.spyOn(axios, 'post').mockImplementation(async () => {
+      useUserStore.getState().logout()
+      useUserStore.getState().login('second', user)
+      const token = 'header.' + btoa(JSON.stringify({ sub: user.id })) + '.signature'
+      return { data: { data: { token } } }
+    })
+    await expect(client.delete('/protected')).rejects.toBeDefined()
+    expect(adapter).toHaveBeenCalledTimes(1)
+    expect(useUserStore.getState().token).toBe('second')
+  })
+
   it('clears the complete auth state when refresh fails', async () => {
     client.defaults.adapter = (async (config) => unauthorized(config)) as AxiosAdapter
     vi.spyOn(axios, 'post').mockRejectedValue(new Error('revocation store unavailable'))

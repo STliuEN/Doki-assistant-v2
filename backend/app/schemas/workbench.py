@@ -6,7 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.rag.mcp_bridge import doki_rag_mcp_enabled
 
-ModuleId = Literal["chat", "translate", "sessions", "skills", "tools", "memory", "notes", "knowledge"]
+ModuleId = Literal["chat", "translate", "sessions", "skills", "tools", "memory", "notes", "knowledge", "music"]
 MODULE_IDS = get_args(ModuleId)
 NOTE_TOOLS = ("create_note", "note_stats", "search_notes", "related_notes")
 MEMORY_TOOLS = (
@@ -23,7 +23,7 @@ class WorkbenchConfig(BaseModel):
     home: ModuleId = "chat"
     order: list[ModuleId] = Field(default_factory=lambda: list(MODULE_IDS))
     hidden: list[ModuleId] = Field(default_factory=list)
-    disabled: list[ModuleId] = Field(default_factory=list)
+    disabled: list[ModuleId] = Field(default_factory=lambda: ["music"])
     default_model_id: str | None = Field(default=None, min_length=1, max_length=64)
     workspace_prompt: str = Field(default="", max_length=2000)
     translation_glossary: str = Field(default="", max_length=4000)

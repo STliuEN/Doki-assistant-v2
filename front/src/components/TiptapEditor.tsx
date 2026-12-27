@@ -202,7 +202,7 @@ function EditorToolbar({ editor }: { editor: Editor | null }) {
           </select>
         )}
 
-        <div style={{ position: 'relative' }}>
+        <div className="relative table-picker">
           <ToolbarBtn
             onClick={() => { if (inTable) return; setShowTableGrid((v) => !v) }}
             active={inTable}
@@ -211,7 +211,8 @@ function EditorToolbar({ editor }: { editor: Editor | null }) {
           />
           {showTableGrid && !inTable && (
             <div
-              style={{ position: 'absolute', top: '100%', left: 0, zIndex: 50, background: 'var(--color-card)', border: '1px solid var(--color-border)', borderRadius: 8, padding: 8, boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }}
+              className="table-size left-0"
+              style={{ position: 'absolute', top: '100%', zIndex: 50, background: 'var(--color-card)', border: '1px solid var(--color-border)', borderRadius: 8, padding: 8, boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }}
               onMouseLeave={() => setShowTableGrid(false)}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>

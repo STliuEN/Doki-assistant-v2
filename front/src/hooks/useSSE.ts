@@ -1,4 +1,4 @@
-import { useRef, useState, useCallback } from 'react'
+import { useEffect, useRef, useState, useCallback } from 'react'
 import type { SSEMessage, KnowledgeSSEMessage } from '../types/api'
 import { authFetch } from '../api/client'
 
@@ -15,11 +15,15 @@ export function useSSE() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  useEffect(() => () => abortRef.current?.abort(), [])
+
   const start = useCallback(
     async (url: string, body: Record<string, unknown> | FormData, callbacks: SSECallback) => {
       setLoading(true)
       setError(null)
-      abortRef.current = new AbortController()
+      abortRef.current?.abort()
+      const controller = new AbortController()
+      abortRef.current = controller
 
       try {
         const isFormData = body instanceof FormData
@@ -28,9 +32,10 @@ export function useSSE() {
           method: 'POST',
           headers: isFormData ? undefined : { 'Content-Type': 'application/json' },
           body: isFormData ? body : JSON.stringify(body),
-          signal: abortRef.current.signal,
+          signal: controller.signal,
         })
 
+        if (controller.signal.aborted) return
         if (!response.ok) {
           callbacks.onError?.(`HTTP ${response.status}`)
           setError(`HTTP ${response.status}`)
@@ -63,6 +68,7 @@ export function useSSE() {
 
         while (true) {
           const { done, value } = await reader.read()
+          if (controller.signal.aborted) return
           if (done) break
 
           buffer += decoder.decode(value, { stream: true })
@@ -113,7 +119,9 @@ export function useSSE() {
                     flushResponse()
                     callbacks.onError?.(msg.content || 'Unknown error')
                     setError(msg.content || 'Unknown error')
-                    break
+                    // The server also sends a closing done frame on failure.
+                    void reader.cancel().catch(() => {})
+                    return
                 }
               } catch {
                 // skip malformed JSON lines
@@ -122,12 +130,12 @@ export function useSSE() {
           }
         }
       } catch (err: unknown) {
-        if (err instanceof Error && err.name !== 'AbortError') {
+        if (!controller.signal.aborted && err instanceof Error && err.name !== 'AbortError') {
           callbacks.onError?.(err.message)
           setError(err.message)
         }
       } finally {
-        setLoading(false)
+        if (abortRef.current === controller) setLoading(false)
       }
     },
     []

@@ -1,483 +1,347 @@
-import { useEffect, useMemo, useState } from 'react'
-import { Check, Pencil, Plus, RefreshCw, Save, Trash2, X, Zap } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { Check, Cloud, Cpu, Pencil, Plus, RefreshCw, Save, Server, Trash2, Zap } from 'lucide-react'
 import { toast } from 'sonner'
 import { modelConfigApi } from '../api/modelConfig'
 import type { ModelConfig, ModelConfigPayload, ModelType } from '../types/api'
+import './model-settings.css'
 
-type EditableModelType = Exclude<ModelType, 'default'>
-const DEFAULT_OLLAMA_BASE_URL = 'http://localhost:11434'
-
-const emptyForm: ModelConfigPayload = {
-  model_type: 'openai_compatible',
-  provider: '',
-  model_name: '',
-  base_url: '',
-  api_key: '',
-  is_default: false,
-  is_active: true,
+type EditableType = Exclude<ModelType, 'default'>
+const ollamaUrl = 'http://localhost:11434'
+const empty: ModelConfigPayload = {
+  model_type: 'openai_compatible', provider: '', model_name: '', base_url: '', api_key: '', is_default: false, is_active: true,
 }
 
-const modelTypeLabels: Record<ModelType, string> = {
-  openai_compatible: '通用',
-  ollama: 'Ollama 本地',
-  default: '默认配置',
+function draft(config: ModelConfig): ModelConfigPayload {
+  const { model_type, provider, model_name, base_url, is_default, is_active } = config
+  return { model_type, provider, model_name, base_url: base_url || (model_type === 'ollama' ? ollamaUrl : ''), is_default, is_active, api_key: '' }
 }
 
-function normalizeForm(form: ModelConfigPayload): ModelConfigPayload {
-  const baseUrl = form.base_url.trim()
-  const isOllama = form.model_type === 'ollama'
+function normalize(form: ModelConfigPayload): ModelConfigPayload {
+  const local = form.model_type === 'ollama'
   return {
     ...form,
-    provider: isOllama ? 'ollama' : form.provider.trim(),
+    provider: local ? 'ollama' : form.provider.trim(),
     model_name: form.model_name.trim(),
-    base_url: isOllama ? baseUrl || DEFAULT_OLLAMA_BASE_URL : baseUrl,
-    api_key: isOllama ? '' : form.api_key?.trim() || '',
+    base_url: form.base_url.trim() || (local ? ollamaUrl : ''),
+    api_key: local ? '' : form.api_key?.trim() || '',
   }
 }
 
-function getErrorMessage(error: unknown): string {
-  const data = (error as { response?: { data?: { message?: string } } })?.response?.data
-  return data?.message || '请求没有正常返回'
+function endpointLabel(value: string) {
+  if (!value) return '由系统提供'
+  try {
+    const url = new URL(value)
+    return url.origin + (url.pathname === '/' ? '' : url.pathname)
+  } catch {
+    return '请检查服务地址'
+  }
 }
 
-function modelToastLabel(config: Pick<ModelConfigPayload, 'provider' | 'model_name'>) {
-  return [config.provider, config.model_name].filter(Boolean).join(' / ') || '当前模型'
-}
-
-function formatTestToast(status: '连接成功' | '连接失败', label: string, detail?: string) {
-  return `${status}：${label}${detail ? `（${detail}）` : ''}`
-}
+type Discovery = { loading: boolean, models: string[], message: string }
+const idle: Discovery = { loading: false, models: [], message: '' }
 
 export default function ModelSettings() {
   const [configs, setConfigs] = useState<ModelConfig[]>([])
-  const [systemDefaultConfig, setSystemDefaultConfig] = useState<ModelConfig | null>(null)
-  const [form, setForm] = useState<ModelConfigPayload>(emptyForm)
-  const [editingId, setEditingId] = useState<string | null>(null)
-  const [loading, setLoading] = useState(false)
-  const [testingId, setTestingId] = useState<string | null>(null)
-  const [ollamaModels, setOllamaModels] = useState<string[]>([])
-  const [loadingOllamaModels, setLoadingOllamaModels] = useState(false)
-  const [message, setMessage] = useState('')
+  const [loading, setLoading] = useState(true)
+  const [failed, setFailed] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [editing, setEditing] = useState<ModelConfig | null>(null)
+  const [form, setForm] = useState(empty)
+  const [error, setError] = useState('')
+  const [discovery, setDiscovery] = useState(idle)
+  const [testing, setTesting] = useState<string | null>(null)
+  const listRequest = useRef(0)
+  const modelRequest = useRef(0)
+  const testRequest = useRef(0)
+  const editor = useRef<HTMLFormElement>(null)
+  const local = form.model_type === 'ollama'
+  const busy = saving || loading
 
-  const tableConfigs = useMemo(() => (
-    systemDefaultConfig ? [systemDefaultConfig, ...configs] : configs
-  ), [configs, systemDefaultConfig])
-
-  const showMessage = (value: string) => {
-    setMessage(value)
-    window.setTimeout(() => setMessage(''), 6000)
-  }
-
-  const loadConfigs = async () => {
-    const [systemRes, listRes] = await Promise.all([
-      modelConfigApi.systemDefault(),
-      modelConfigApi.list(),
-    ])
-    setSystemDefaultConfig(systemRes.data || null)
-    setConfigs(listRes.data || [])
+  async function load() {
+    const request = ++listRequest.current
+    setLoading(true)
+    setFailed(false)
+    try {
+      const [system, list] = await Promise.all([modelConfigApi.systemDefault(), modelConfigApi.list()])
+      if (request !== listRequest.current) return
+      setConfigs(system.data ? [system.data, ...list.data] : list.data)
+    } catch {
+      if (request === listRequest.current) setFailed(true)
+    } finally {
+      if (request === listRequest.current) setLoading(false)
+    }
   }
 
   useEffect(() => {
-    setLoading(true)
-    loadConfigs()
-      .catch(() => showMessage('模型配置加载失败'))
-      .finally(() => setLoading(false))
+    void load()
+    return () => {
+      listRequest.current += 1
+      modelRequest.current += 1
+      testRequest.current += 1
+    }
   }, [])
 
-  const resetForm = () => {
-    setForm(emptyForm)
-    setEditingId(null)
+  function invalidateTest() {
+    testRequest.current++
+    setTesting(null)
+    setError('')
   }
 
-  const loadOllamaModels = async (baseUrl?: string, showEmptyMessage = true) => {
-    const url = (baseUrl || form.base_url || DEFAULT_OLLAMA_BASE_URL).trim()
-    setLoadingOllamaModels(true)
+  function resetDiscovery() {
+    modelRequest.current++
+    setDiscovery(idle)
+    invalidateTest()
+  }
+
+  function change(values: Partial<ModelConfigPayload>) {
+    invalidateTest()
+    setForm(previous => ({ ...previous, ...values }))
+  }
+
+  async function discover(address: string) {
+    const request = ++modelRequest.current
+    const url = address.trim() || ollamaUrl
+    invalidateTest()
+    setDiscovery({ ...idle, loading: true })
     try {
-      const res = await modelConfigApi.listOllamaModels(url)
-      const data = res.data
-      const models = data?.models || []
-      setOllamaModels(models)
-      if (data?.ok) {
-        if (models.length > 0) {
-          setForm((prev) => (
-            prev.model_type === 'ollama' && !prev.model_name
-              ? { ...prev, base_url: data.base_url || url, model_name: models[0] }
-              : { ...prev, base_url: data.base_url || prev.base_url }
-          ))
-        }
-        if (models.length === 0 && showEmptyMessage) {
-          showMessage('Ollama 已连接，但没有读取到本地模型')
-        } else if (showEmptyMessage) {
-          showMessage(`已读取 ${models.length} 个 Ollama 模型`)
-        }
-      } else {
-        showMessage(`读取 Ollama 模型失败：${data?.error || '未知错误'}`)
-      }
-    } catch (err) {
-      showMessage(`读取 Ollama 模型失败：${getErrorMessage(err)}`)
-    } finally {
-      setLoadingOllamaModels(false)
-    }
-  }
-
-  const handleModelTypeChange = (modelType: EditableModelType) => {
-    if (modelType === 'ollama') {
-      const baseUrl = DEFAULT_OLLAMA_BASE_URL
-      setForm((prev) => ({
-        ...prev,
-        model_type: modelType,
-        provider: 'ollama',
-        base_url: baseUrl,
-        api_key: '',
-        model_name: prev.model_type === 'ollama' ? prev.model_name : '',
+      const { data } = await modelConfigApi.listOllamaModels(url)
+      if (request !== modelRequest.current) return
+      if (!data?.ok) throw new Error('Ollama unavailable')
+      const models = [...new Set(data.models)]
+      setDiscovery({ loading: false, models, message: models.length ? '已读取 ' + models.length + ' 个模型' : '已连接，未找到可用于对话的模型。' })
+      setForm(previous => ({
+        ...previous, base_url: data.base_url || url, model_name: previous.model_name || models[0] || '',
       }))
-      loadOllamaModels(baseUrl, false)
-      return
-    }
-
-    setForm((prev) => ({
-      ...prev,
-      model_type: modelType,
-      provider: prev.provider === 'ollama' ? '' : prev.provider,
-      model_name: prev.model_type === 'ollama' ? '' : prev.model_name,
-      api_key: '',
-    }))
-  }
-
-  const handleEdit = (config: ModelConfig) => {
-    if (config.model_type === 'default') {
-      showMessage('工程默认配置来自系统环境变量，不能在这里编辑')
-      return
-    }
-    setEditingId(config.id)
-    setForm({
-      model_type: config.model_type,
-      provider: config.provider,
-      model_name: config.model_name,
-      base_url: config.base_url,
-      api_key: '',
-      is_default: config.is_default,
-      is_active: config.is_active,
-    })
-    if (config.model_type === 'ollama') {
-      loadOllamaModels(config.base_url || DEFAULT_OLLAMA_BASE_URL, false)
+    } catch {
+      if (request === modelRequest.current) setDiscovery({ ...idle, message: '读取失败，请检查 Ollama 地址和服务状态后刷新。' })
     }
   }
 
-  const validateForm = (payload: ModelConfigPayload) => {
-    if (!payload.model_name) return '请填写模型名称'
-    if (!payload.base_url) return '请填写模型 Base URL'
-    if (payload.model_type === 'openai_compatible' && !editingId && !payload.api_key) return '通用模型需要填写 API SK'
-    return ''
+  function chooseType(type: EditableType) {
+    if (type === form.model_type) return
+    resetDiscovery()
+    const fields = editing?.model_type === type ? draft(editing)
+      : type === 'ollama' ? { ...empty, model_type: type, provider: 'ollama', base_url: ollamaUrl } : empty
+    setForm({ ...fields, is_default: form.is_default, is_active: form.is_active })
+    if (type === 'ollama') void discover(fields.base_url)
   }
 
-  const handleSubmit = async () => {
-    const payload = normalizeForm(form)
-    const error = validateForm(payload)
-    if (error) {
-      showMessage(error)
-      return
-    }
+  function focusEditor() {
+    editor.current?.scrollIntoView?.({ block: 'start' })
+    editor.current?.focus({ preventScroll: true })
+  }
 
-    setLoading(true)
+  function startEditing(config: ModelConfig | null) {
+    resetDiscovery()
+    setEditing(config)
+    setForm(config ? draft(config) : empty)
+    if (config?.model_type === 'ollama') void discover(config.base_url)
+    if (config) focusEditor()
+  }
+
+  // A blank key on update retains the old credential. Never reuse that credential at a different destination.
+  const canReuseKey = editing?.model_type === 'openai_compatible' && editing.base_url.trim() === form.base_url.trim()
+  function validated() {
+    const payload = normalize(form)
+    if (!payload.base_url) setError('请填写服务地址。')
+    else if (!payload.model_name) setError(local ? '请刷新并选择一个本地模型。' : '请填写模型名称。')
+    else if (!local && !payload.api_key && !canReuseKey) setError(editing ? '连接地址或类型已更改，请重新填写 API 密钥。' : '请填写 API 密钥。')
+    else return payload
+  }
+
+  async function save() {
+    if (busy || discovery.loading) return
+    const payload = validated()
+    if (!payload) return
+    invalidateTest()
+    setSaving(true)
+    const current = listRequest.current
     try {
-      if (editingId) {
-        await modelConfigApi.update(editingId, payload)
-        showMessage('模型配置已更新')
-      } else {
-        await modelConfigApi.create(payload)
-        showMessage('模型配置已添加')
+      if (editing) await modelConfigApi.update(editing.id, payload)
+      else await modelConfigApi.create(payload)
+      if (current !== listRequest.current) return
+      toast.success(editing ? '模型连接已更新' : '模型连接已添加')
+      startEditing(null)
+      await load()
+    } catch {
+      if (current === listRequest.current) setError('保存失败，请检查配置后重试。')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function changeSaved(config: ModelConfig, action: 'delete' | 'default') {
+    if (busy || config.model_type === 'default') return
+    const remove = action === 'delete'
+    if (remove && !window.confirm('确定删除模型连接「' + config.model_name + '」吗？')) return
+    setSaving(true)
+    invalidateTest()
+    const current = listRequest.current
+    try {
+      if (remove) await modelConfigApi.delete(config.id)
+      else await modelConfigApi.setDefault(config.id)
+      if (current !== listRequest.current) return
+      if (remove && editing?.id === config.id) startEditing(null)
+      if (!remove) change({ is_default: editing?.id === config.id, ...(editing?.id === config.id && { is_active: true }) })
+      toast.success(remove ? '模型连接已删除' : '账号默认模型已更新')
+      await load()
+    } catch {
+      if (current === listRequest.current) toast.error(remove ? '删除失败，请重试。' : '设置默认模型失败，请重试。')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function test(config?: ModelConfig) {
+    let target = config
+    const payload = config ? draft(config) : validated()
+    if (!payload) return
+    if (!config && !local && !payload.api_key && editing) {
+      if (editing.model_name !== payload.model_name || editing.provider !== payload.provider) {
+        setError('测试修改后的通用模型需重新填写 API 密钥，也可保存后测试。')
+        return
       }
-      resetForm()
-      await loadConfigs()
-    } catch (err) {
-      showMessage(`保存失败：${getErrorMessage(err)}`)
-    } finally {
-      setLoading(false)
+      target = editing
     }
-  }
-
-  const handleDelete = async (config: ModelConfig) => {
-    if (config.model_type === 'default') {
-      showMessage('工程默认配置不能删除')
-      return
-    }
-    const label = config.provider || config.model_name || '这个模型配置'
-    if (!window.confirm(`确定删除 ${label} 吗？`)) return
-
-    setLoading(true)
+    setError('')
+    const request = ++testRequest.current
+    setTesting(config?.id ?? 'draft')
+    const label = payload.model_name || '系统预设'
     try {
-      await modelConfigApi.delete(config.id)
-      await loadConfigs()
-      if (editingId === config.id) resetForm()
-      showMessage('模型配置已删除')
-    } catch (err) {
-      showMessage(`删除失败：${getErrorMessage(err)}`)
+      const result = target?.model_type === 'default' ? await modelConfigApi.testSystemDefault()
+        : target ? await modelConfigApi.testSaved(target.id) : await modelConfigApi.test(payload)
+      if (request !== testRequest.current) return
+      if (result.data?.ok) toast.success(label + ' 连接成功')
+      else toast.error(label + ' 连接失败，请检查地址、模型名称和密钥。')
+    } catch {
+      if (request === testRequest.current) toast.error(label + ' 测试失败，请检查服务状态。')
     } finally {
-      setLoading(false)
-    }
-  }
-
-  const handleSetDefault = async (config: ModelConfig) => {
-    if (config.model_type === 'default') {
-      showMessage('工程默认配置固定在第一项，不能在这里设置')
-      return
-    }
-    setLoading(true)
-    try {
-      await modelConfigApi.setDefault(config.id)
-      await loadConfigs()
-      showMessage('默认模型已更新')
-    } catch (err) {
-      showMessage(`设置默认模型失败：${getErrorMessage(err)}`)
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  const showTestResult = (data: { ok: boolean; result: string; error: string } | undefined, label: string) => {
-    if (data?.ok) {
-      toast.success(formatTestToast('连接成功', label, data.result || 'ok'))
-    } else {
-      toast.error(formatTestToast('连接失败', label, data?.error || '未知错误'))
-    }
-  }
-
-  const handleTestForm = async () => {
-    const payload = normalizeForm(form)
-    const error = validateForm(payload)
-    if (error) {
-      showMessage(error)
-      return
-    }
-
-    setTestingId('form')
-    try {
-      const res = await modelConfigApi.test(payload)
-      showTestResult(res.data, modelToastLabel(payload))
-    } catch (err) {
-      toast.error(formatTestToast('连接失败', modelToastLabel(payload), getErrorMessage(err)))
-    } finally {
-      setTestingId(null)
-    }
-  }
-
-  const handleTestSaved = async (config: ModelConfig) => {
-    setTestingId(config.id)
-    try {
-      const res = config.model_type === 'default'
-        ? await modelConfigApi.testSystemDefault()
-        : await modelConfigApi.testSaved(config.id)
-      showTestResult(res.data, modelToastLabel(config))
-    } catch (err) {
-      toast.error(formatTestToast('连接失败', modelToastLabel(config), getErrorMessage(err)))
-    } finally {
-      setTestingId(null)
+      if (request === testRequest.current) setTesting(null)
     }
   }
 
   return (
-    <div className="h-full overflow-y-auto px-6 py-8">
-      <div className="max-w-6xl mx-auto space-y-6">
-        <div className="flex items-center justify-between gap-4">
-          <div>
-            <h1 className="font-heading text-xl font-semibold text-[var(--color-text)]">模型选择</h1>
-            <p className="mt-1 text-sm text-[var(--color-text-secondary)]">为当前账号添加 AI 对话可用的模型配置。</p>
-          </div>
-          {message && <span className="text-sm text-[var(--color-accent)] text-right max-w-xl">{message}</span>}
+    <div className="page-frame model-settings">
+      <header className="page-top">
+        <div>
+          <h1 className="page-title">模型选择</h1>
+          <p className="model-hint">在这里管理账号连接。新对话的默认模型可在「系统设置 → 我的工作台」选择。</p>
         </div>
-
-        <div className="border border-[var(--color-border)] rounded-lg bg-[var(--color-card)] p-4">
-          <div className="grid grid-cols-1 md:grid-cols-5 gap-3">
-            <label className="space-y-1">
-              <span className="text-xs text-[var(--color-text-secondary)]">模型类型</span>
-              <select
-                value={form.model_type}
-                onChange={(e) => handleModelTypeChange(e.target.value as EditableModelType)}
-                className="w-full px-3 py-2 rounded-md border border-[var(--color-border)] bg-[var(--color-bg)] text-sm text-[var(--color-text)]"
-              >
-                <option value="openai_compatible">通用</option>
+        <button className="quiet-action" onClick={focusEditor}>
+          {editing ? <Pencil size={15} /> : <Plus size={16} />}{editing ? '继续编辑' : '添加连接'}
+        </button>
+      </header>
+      <section className="model-list panel" aria-label="已配置的模型" aria-busy={loading}>
+        <div className="model-row model-head" aria-hidden="true">
+          <span>模型与供应商</span><span>连接信息</span><span>操作</span>
+        </div>
+        {failed ? <div className="model-notice" role="alert">
+          模型列表加载失败。<button className="quiet-action" onClick={() => void load()}>重试</button>
+        </div> : configs.map(config => {
+          const system = config.model_type === 'default'
+          const ollama = config.model_type === 'ollama'
+          const label = config.model_name || '系统预设'
+          const Icon = system ? Server : ollama ? Cpu : Cloud
+          return (
+            <article className="model-row model-item" key={config.id} aria-label={label} data-editing={editing?.id === config.id}>
+              <div className="model-identity">
+                <span className="model-icon"><Icon size={18} /></span>
+                <div>
+                  <h2>{label}</h2>
+                  <div className="model-meta">
+                    <span>{ollama ? 'Ollama 本地' : config.provider || (system ? '系统配置' : '通用')}</span>
+                    {system && <span className="model-tag">系统预设</span>}
+                    {!system && config.is_default && <span className="model-tag primary">账号默认</span>}
+                    {!config.is_active && <span className="model-tag">已停用</span>}
+                  </div>
+                </div>
+              </div>
+              <div className="model-endpoint">
+                <p>{endpointLabel(config.base_url)}</p>
+                <span>{system ? '由系统管理' : ollama ? '本地服务' : '密钥 ' + (config.api_key_masked || '未配置')}</span>
+              </div>
+              <div className="model-actions">
+                <button className="model-action" disabled={busy || testing === config.id} onClick={() => void test(config)}>
+                  <Zap size={15} />{testing === config.id ? '测试中' : '测试连接'}
+                </button>
+                {!system && <>
+                  {!config.is_default && <button className="model-action" disabled={busy} onClick={() => void changeSaved(config, 'default')}>
+                    <Check size={15} />设为默认
+                  </button>}
+                  <button className="model-action" disabled={busy} onClick={() => startEditing(config)}>
+                    <Pencil size={15} />编辑
+                  </button>
+                  <button className="icon-action model-remove" disabled={busy} aria-label={'删除 ' + label} title="删除" onClick={() => void changeSaved(config, 'delete')}>
+                    <Trash2 size={16} />
+                  </button>
+                </>}
+              </div>
+            </article>
+          )
+        })}
+        {!failed && !configs.length && <p className="model-notice" role="status">{loading ? '正在读取模型…' : '暂无连接，请在下方添加模型。'}</p>}
+      </section>
+      <form className="model-editor panel" ref={editor} tabIndex={-1} aria-labelledby="model-editor-title"
+        onSubmit={event => { event.preventDefault(); void save() }}>
+        <h2 id="model-editor-title">{editing ? '编辑连接 · ' + editing.model_name : '添加模型连接'}</h2>
+        <fieldset disabled={busy}>
+          <div className="model-fields">
+            <label>模型类型
+              <select value={form.model_type} onChange={event => chooseType(event.target.value as EditableType)}>
+                <option value="openai_compatible">通用 · OpenAI 兼容</option>
                 <option value="ollama">Ollama 本地</option>
               </select>
             </label>
-            {form.model_type === 'ollama' ? (
-              <>
-                <label className="space-y-1 md:col-span-2">
-                  <span className="text-xs text-[var(--color-text-secondary)]">Ollama 地址</span>
-                  <input
-                    value={form.base_url}
-                    onChange={(e) => setForm((prev) => ({ ...prev, base_url: e.target.value }))}
-                    placeholder={DEFAULT_OLLAMA_BASE_URL}
-                    className="w-full px-3 py-2 rounded-md border border-[var(--color-border)] bg-[var(--color-bg)] text-sm text-[var(--color-text)]"
-                  />
-                </label>
-                <label className="space-y-1 md:col-span-2">
-                  <span className="text-xs text-[var(--color-text-secondary)]">本地模型</span>
-                  <select
-                    value={form.model_name}
-                    onChange={(e) => setForm((prev) => ({ ...prev, model_name: e.target.value }))}
-                    className="w-full px-3 py-2 rounded-md border border-[var(--color-border)] bg-[var(--color-bg)] text-sm text-[var(--color-text)]"
-                  >
+            {local ? <>
+              <label>Ollama 地址
+                <input value={form.base_url} placeholder={ollamaUrl} spellCheck={false}
+                  onChange={event => { resetDiscovery(); setForm({ ...form, base_url: event.target.value, model_name: '' }) }} />
+              </label>
+              <div className="model-local">
+                <label>本地模型
+                  <select value={form.model_name} disabled={discovery.loading} onChange={event => change({ model_name: event.target.value })}>
                     <option value="">请选择 Ollama 模型</option>
-                    {ollamaModels.map((model) => (
-                      <option key={model} value={model}>{model}</option>
-                    ))}
+                    {form.model_name && !discovery.models.includes(form.model_name) && <option value={form.model_name}>{form.model_name}（已保存）</option>}
+                    {discovery.models.map(model => <option key={model} value={model}>{model}</option>)}
                   </select>
                 </label>
-              </>
-            ) : (
-              <>
-                <label className="space-y-1">
-                  <span className="text-xs text-[var(--color-text-secondary)]">供应商</span>
-                  <input
-                    value={form.provider}
-                    onChange={(e) => setForm((prev) => ({ ...prev, provider: e.target.value }))}
-                    placeholder="DeepSeek / OpenAI / Ollama"
-                    className="w-full px-3 py-2 rounded-md border border-[var(--color-border)] bg-[var(--color-bg)] text-sm text-[var(--color-text)]"
-                  />
-                </label>
-                <label className="space-y-1">
-                  <span className="text-xs text-[var(--color-text-secondary)]">模型名称</span>
-                  <input
-                    value={form.model_name}
-                    onChange={(e) => setForm((prev) => ({ ...prev, model_name: e.target.value }))}
-                    placeholder="gpt-4o-mini / qwen3:7b"
-                    className="w-full px-3 py-2 rounded-md border border-[var(--color-border)] bg-[var(--color-bg)] text-sm text-[var(--color-text)]"
-                  />
-                </label>
-                <label className="space-y-1">
-                  <span className="text-xs text-[var(--color-text-secondary)]">模型 Base URL</span>
-                  <input
-                    value={form.base_url}
-                    onChange={(e) => setForm((prev) => ({ ...prev, base_url: e.target.value }))}
-                    placeholder="https://api.example.com/v1"
-                    className="w-full px-3 py-2 rounded-md border border-[var(--color-border)] bg-[var(--color-bg)] text-sm text-[var(--color-text)]"
-                  />
-                </label>
-                <label className="space-y-1">
-                  <span className="text-xs text-[var(--color-text-secondary)]">API SK</span>
-                  <input
-                    value={form.api_key || ''}
-                    onChange={(e) => setForm((prev) => ({ ...prev, api_key: e.target.value }))}
-                    placeholder="sk-..."
-                    type="password"
-                    className="w-full px-3 py-2 rounded-md border border-[var(--color-border)] bg-[var(--color-bg)] text-sm text-[var(--color-text)]"
-                  />
-                </label>
-              </>
-            )}
+                <button type="button" className="quiet-action" disabled={discovery.loading} onClick={() => void discover(form.base_url)}>
+                  <RefreshCw size={15} className={discovery.loading ? 'animate-spin' : ''} />{discovery.loading ? '读取中' : '刷新模型'}
+                </button>
+                <p className="model-hint" role="status">{discovery.loading ? '正在读取本地模型…' : discovery.message || '修改地址后，请刷新模型列表。'}</p>
+              </div>
+            </> : <>
+              <label>供应商
+                <input value={form.provider} placeholder="例如 DeepSeek" onChange={event => change({ provider: event.target.value })} />
+              </label>
+              <label>模型名称
+                <input value={form.model_name} placeholder="例如 gpt-4o-mini" spellCheck={false} onChange={event => change({ model_name: event.target.value })} />
+              </label>
+              <label>服务地址
+                <input value={form.base_url} placeholder="https://api.example.com/v1" spellCheck={false}
+                  onChange={event => change({ base_url: event.target.value, api_key: '' })} />
+              </label>
+              <label className="model-key">API 密钥
+                <input type="password" autoComplete="new-password" value={form.api_key || ''} placeholder={canReuseKey ? '留空保留现有密钥' : '输入 API 密钥'}
+                  onChange={event => change({ api_key: event.target.value })} />
+              </label>
+            </>}
           </div>
-          <div className="mt-4 flex items-center justify-between">
-            <label className="inline-flex items-center gap-2 text-sm text-[var(--color-text-secondary)]">
-              <input
-                type="checkbox"
-                checked={!!form.is_default}
-                onChange={(e) => setForm((prev) => ({ ...prev, is_default: e.target.checked }))}
-              />
-              设为默认
-            </label>
-            <div className="flex gap-2">
-              {form.model_type === 'ollama' && (
-                <button
-                  onClick={() => loadOllamaModels(form.base_url, true)}
-                  disabled={loadingOllamaModels || loading}
-                  className="inline-flex items-center gap-2 px-3 py-2 text-sm rounded-md border border-[var(--color-border)] text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-secondary)] disabled:opacity-50"
-                >
-                  <RefreshCw size={16} className={loadingOllamaModels ? 'animate-spin' : ''} />
-                  {loadingOllamaModels ? '读取中' : '刷新模型'}
-                </button>
-              )}
-              <button
-                onClick={handleTestForm}
-                disabled={testingId === 'form' || loading}
-                className="inline-flex items-center gap-2 px-3 py-2 text-sm rounded-md border border-[var(--color-border)] text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-secondary)] disabled:opacity-50"
-              >
-                <Zap size={16} />
-                {testingId === 'form' ? '测试中' : '测试连接'}
+          {error && <p className="model-error" role="alert">{error}</p>}
+          <div className="model-footer">
+            <label><input type="checkbox" checked={!!form.is_default} onChange={event => change({ is_default: event.target.checked })} />设为默认</label>
+            <div className="model-actions">
+              <button type="button" className="quiet-action" disabled={testing === 'draft' || discovery.loading} onClick={() => void test()}>
+                <Zap size={15} />{testing === 'draft' ? '测试中' : '测试连接'}
               </button>
-              {editingId && (
-                <button
-                  onClick={resetForm}
-                  className="inline-flex items-center gap-2 px-3 py-2 text-sm rounded-md border border-[var(--color-border)] text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-secondary)]"
-                >
-                  <X size={16} />
-                  取消
-                </button>
-              )}
-              <button
-                onClick={handleSubmit}
-                disabled={loading}
-                className="inline-flex items-center gap-2 px-3 py-2 text-sm rounded-md bg-[var(--color-accent)] text-white disabled:opacity-50"
-              >
-                {editingId ? <Save size={16} /> : <Plus size={16} />}
-                {editingId ? '保存修改' : '添加模型'}
+              {(editing || local) && <button type="button" className="quiet-action" onClick={() => startEditing(null)}>取消</button>}
+              <button type="submit" className="primary-action" disabled={discovery.loading}>
+                {editing ? <Save size={15} /> : <Plus size={16} />}{editing ? '保存修改' : '添加模型'}
               </button>
             </div>
           </div>
-        </div>
-
-        <div className="border border-[var(--color-border)] rounded-lg bg-[var(--color-card)] overflow-hidden">
-          <table className="w-full text-sm">
-            <thead className="bg-[var(--color-bg-secondary)] text-[var(--color-text-secondary)]">
-              <tr>
-                <th className="text-left font-medium px-4 py-3">模型类型</th>
-                <th className="text-left font-medium px-4 py-3">供应商</th>
-                <th className="text-left font-medium px-4 py-3">模型名称</th>
-                <th className="text-left font-medium px-4 py-3">模型 Base URL</th>
-                <th className="text-left font-medium px-4 py-3">API SK</th>
-                <th className="text-right font-medium px-4 py-3">操作</th>
-              </tr>
-            </thead>
-            <tbody>
-              {tableConfigs.map((config) => (
-                <tr key={config.id} className="border-t border-[var(--color-border)]">
-                  <td className="px-4 py-3 text-[var(--color-text)]">
-                    {modelTypeLabels[config.model_type]}
-                  </td>
-                  <td className="px-4 py-3 text-[var(--color-text-secondary)]">{config.provider || '-'}</td>
-                  <td className="px-4 py-3 text-[var(--color-text-secondary)]">{config.model_name || '-'}</td>
-                  <td className="px-4 py-3 text-[var(--color-text-secondary)] max-w-xs truncate">{config.base_url || '-'}</td>
-                  <td className="px-4 py-3 text-[var(--color-text-secondary)]">{config.api_key_masked || '-'}</td>
-                  <td className="px-4 py-3">
-                    <div className="flex items-center justify-end gap-2">
-                      <span className="inline-flex w-20 justify-center">
-                        {config.is_default && (
-                          <span className="rounded-md bg-[var(--color-accent-bg)] px-2 py-0.5 text-xs font-medium text-[var(--color-accent)]">
-                            {config.model_type === 'default' ? '工程默认' : '默认'}
-                          </span>
-                        )}
-                      </span>
-                      <button title="测试连接" onClick={() => handleTestSaved(config)} className="p-1.5 rounded-md text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-secondary)] disabled:opacity-50" disabled={testingId === config.id}>
-                        <Zap size={16} />
-                      </button>
-                      {config.model_type !== 'default' && (
-                        <>
-                          <button title="设为默认" onClick={() => handleSetDefault(config)} className="p-1.5 rounded-md text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-secondary)]">
-                            <Check size={16} />
-                          </button>
-                          <button title="编辑" onClick={() => handleEdit(config)} className="p-1.5 rounded-md text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-secondary)]">
-                            <Pencil size={16} />
-                          </button>
-                          <button title="删除" onClick={() => handleDelete(config)} className="p-1.5 rounded-md text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-secondary)] hover:text-[var(--color-danger)]">
-                            <Trash2 size={16} />
-                          </button>
-                        </>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-              {tableConfigs.length === 0 && (
-                <tr>
-                  <td className="px-4 py-8 text-center text-[var(--color-text-tertiary)]" colSpan={6}>
-                    暂无模型配置。AI 对话页仍可使用第一项“默认配置”。
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
+        </fieldset>
+      </form>
     </div>
   )
 }

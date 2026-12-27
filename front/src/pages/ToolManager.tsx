@@ -51,6 +51,7 @@ export default function ToolManager() {
   const [creating, setCreating] = useState(false)
   const [toolForm, setToolForm] = useState<ToolDetail>(emptyTool)
   const [serverForm, setServerForm] = useState<McpServer>(emptyServer)
+  const [catalog, setCatalog] = useState<'loading' | 'ready' | 'failed'>('loading')
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState('')
   const [canManageMcp, setCanManageMcp] = useState(false)
@@ -93,10 +94,15 @@ export default function ToolManager() {
   )
 
   const loadCatalog = useCallback(async (nextSelection?: Selection) => {
+    setCatalog('loading')
     const [toolRes, serverRes] = await Promise.all([
       chatApi.toolCatalog(),
       chatApi.mcpServers().catch(() => ({ data: { servers: [] } })),
-    ])
+    ]).catch(error => {
+      setCatalog('failed')
+      throw error
+    })
+    setCatalog('ready')
     const nextTools = toolRes.data?.tools || []
     const nextServers = serverRes.data?.servers || []
     setTools(nextTools)
@@ -125,13 +131,28 @@ export default function ToolManager() {
   useEffect(() => {
     if (creating) return
     if (selectedTool) setToolForm(selectedTool)
-  }, [creating, selectedTool])
+  }, [creating, selectedTool, selection])
 
   useEffect(() => {
     if (selectedServer) setServerForm(selectedServer)
-  }, [selectedServer])
+  }, [selectedServer, selection])
+
+  const maySwitch = () => {
+    if (saving || catalog !== 'ready') return false
+    const clean = isServerView ? selectedServer === serverForm : !creating && (!selectedTool || selectedTool === toolForm)
+    return clean || window.confirm('放弃未保存的工具设置？')
+  }
+
+  const choose = (next: Selection) => {
+    if (next.type === selection?.type && next.id === selection.id) return
+    if (!maySwitch()) return
+    setMessage('')
+    setCreating(false)
+    setSelection(next)
+  }
 
   const startCreate = () => {
+    if (!maySwitch()) return
     const index = tools.length + 1
     const id = slugifyId(`custom_tool_${index}`, `custom_tool_${index}`)
     setCreating(true)
@@ -193,6 +214,7 @@ export default function ToolManager() {
   }
 
   const save = async () => {
+    if (saving || !canSave) return
     setSaving(true)
     setMessage('')
     try {
@@ -258,7 +280,9 @@ export default function ToolManager() {
     }
   }
 
-  const canSave = isServerView ? canManageMcp : !isReadOnlyMcp
+  const canSave = catalog === 'ready' && (isServerView
+    ? canManageMcp && !!selectedServer && serverForm.id === selectedServer.id
+    : !isReadOnlyMcp && !!toolForm.id.trim() && (creating || selectedTool?.id === toolForm.id))
   const canRemove = Boolean(
     !creating &&
     selection &&
@@ -273,8 +297,8 @@ export default function ToolManager() {
       : '删除'
 
   return (
-    <div className="h-full flex bg-[var(--color-bg)]">
-      <aside className="w-72 border-r border-[var(--color-border)] bg-[var(--color-card)] p-4 space-y-4 overflow-y-auto">
+    <div className="library-space h-full flex bg-[var(--color-bg)]">
+      <aside className="w-72 shrink-0 border-r border-[var(--color-border)] bg-[var(--color-card)] p-4 space-y-4 overflow-y-auto">
         <div className="flex items-center justify-between">
           <div>
             <h1 className="font-heading text-lg text-[var(--color-text)]">工具库</h1>
@@ -282,7 +306,7 @@ export default function ToolManager() {
           </div>
           <button
             type="button"
-            onClick={startCreate}
+            disabled={saving || catalog !== 'ready'} onClick={startCreate}
             className="h-8 w-8 inline-flex items-center justify-center rounded-md border border-[var(--color-border)] text-[var(--color-text-secondary)] hover:border-[var(--color-accent)] hover:text-[var(--color-accent)]"
             title="新增本地工具"
           >
@@ -298,10 +322,7 @@ export default function ToolManager() {
             <button
               key={tool.id}
               type="button"
-              onClick={() => {
-                setCreating(false)
-                setSelection({ type: 'tool', id: tool.id })
-              }}
+              disabled={saving || catalog !== 'ready'} onClick={() => choose({ type: 'tool', id: tool.id })}
               className={`w-full text-left px-3 py-2 rounded-md border transition-colors ${
                 selection?.type === 'tool' && selection.id === tool.id
                   ? 'border-[var(--color-accent)] bg-[var(--color-accent-bg)] text-[var(--color-accent)]'
@@ -330,10 +351,7 @@ export default function ToolManager() {
             <div key={server.id} className="space-y-1">
               <button
                 type="button"
-                onClick={() => {
-                  setCreating(false)
-                  setSelection({ type: 'server', id: server.id })
-                }}
+                disabled={saving || catalog !== 'ready'} onClick={() => choose({ type: 'server', id: server.id })}
                 className={`w-full text-left px-3 py-2 rounded-md border transition-colors ${
                   selection?.type === 'server' && selection.id === server.id
                     ? 'border-[var(--color-accent)] bg-[var(--color-accent-bg)] text-[var(--color-accent)]'
@@ -353,10 +371,7 @@ export default function ToolManager() {
                   <button
                     key={tool.id}
                     type="button"
-                    onClick={() => {
-                      setCreating(false)
-                      setSelection({ type: 'tool', id: tool.id })
-                    }}
+                    disabled={saving || catalog !== 'ready'} onClick={() => choose({ type: 'tool', id: tool.id })}
                     className={`w-full text-left px-3 py-2 rounded-md border transition-colors ${
                       selection?.type === 'tool' && selection.id === tool.id
                         ? 'border-[var(--color-accent)] bg-[var(--color-accent-bg)] text-[var(--color-accent)]'
@@ -386,8 +401,23 @@ export default function ToolManager() {
         </div>
       </aside>
 
-      <main className="flex-1 overflow-y-auto p-6">
-        <div className="max-w-3xl space-y-4">
+      <main className="min-w-0 flex-1 overflow-y-auto p-6">
+        {catalog === 'failed' ? (
+          <div role="alert" className="panel mx-auto max-w-2xl p-6 space-y-4 text-sm">
+            <p>工具目录暂时无法读取。请重新加载并核对状态。</p>
+            <button className="quiet-action" onClick={() => {
+              setMessage('')
+              void loadCatalog().catch(() => undefined)
+            }}>重新加载</button>
+          </div>
+        ) : catalog === 'loading' ? <p role="status">正在读取工具目录…</p>
+          : !selection && !creating ? (
+            <div className="panel mx-auto max-w-xl p-8 text-center">
+              <h2 className="text-lg font-semibold mb-4">还没有可用工具</h2>
+              <button className="primary-action" disabled={saving} onClick={startCreate}><Plus size={16} />新建工具</button>
+            </div>
+          ) : (
+        <fieldset disabled={saving} className="min-w-0 max-w-3xl mx-auto space-y-5">
           <div className="flex items-center justify-between">
             <div>
               <h2 className="font-heading text-xl text-[var(--color-text)]">
@@ -421,7 +451,7 @@ export default function ToolManager() {
                 type="button"
                 onClick={save}
                 disabled={saving || !canSave}
-                className="h-9 inline-flex items-center gap-2 px-3 rounded-md bg-[var(--color-accent)] text-white hover:bg-blue-700 disabled:opacity-50"
+                className="h-9 inline-flex items-center gap-2 px-3 rounded-md bg-[var(--color-accent)] text-white hover:brightness-95 disabled:opacity-50"
               >
                 <Save size={15} />
                 保存
@@ -638,7 +668,8 @@ export default function ToolManager() {
               </section>
             </>
           )}
-        </div>
+        </fieldset>
+          )}
       </main>
     </div>
   )

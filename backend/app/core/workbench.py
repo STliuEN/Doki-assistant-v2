@@ -40,7 +40,7 @@ async def read_workbench(db, owner: str, *, lock: bool = False) -> WorkbenchConf
     if row:
         return WorkbenchConfig.model_validate(row.settings)
     # Only new profiles inherit the image default. Keep saved preferences intact.
-    return WorkbenchConfig(disabled=["knowledge"]) if os.getenv("DOKI_PROFILE") == "core" else WorkbenchConfig()
+    return WorkbenchConfig(disabled=["knowledge", "music"]) if os.getenv("DOKI_PROFILE") == "core" else WorkbenchConfig()
 
 
 @asynccontextmanager

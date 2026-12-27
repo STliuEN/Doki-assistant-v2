@@ -236,6 +236,10 @@ async def http_exception_handler(request: Request, exc: HTTPException):
 async def validation_exception_handler(request: Request, exc: RequestValidationError):
     """处理 FastAPI 参数校验异常（最常见的异常之一）"""
     # 把FastAPI的原始校验错误转换成用户友好的提示
+    if request.url.path.startswith("/api/music/"):
+        # Raw validation details can contain single-use tokens, presets and private request fields.
+        return JSONResponse(status_code=400, headers={"Cache-Control": "private, no-store"},
+                            content={"code": 400, "message": "Invalid music request", "data": None})
     error_details: list[dict] = exc.errors()
     friendly_msg_parts = []
 

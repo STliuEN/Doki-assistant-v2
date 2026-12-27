@@ -1,0 +1,64 @@
+{
+  "version": 1,
+  "scope": "isolated_arrangement",
+  "cubase_applied": false,
+  "enabled_by_default": false,
+  "opt_in": "DOKI_MUSIC_ARRANGEMENT=1",
+  "selection": {
+    "preview": "POST /api/music/chat/preview",
+    "confirm": "POST /api/music/chat/confirm",
+    "purpose": "arrangement",
+    "confirm_value": "send_once",
+    "optional_preset": {
+      "schema": "ArrangementPreset",
+      "required": ["track", "start_bar", "end_bar", "operation"],
+      "additionalProperties": false,
+      "require_exact_draft_match": true
+    },
+    "answer_field": "arrangement",
+    "preview_schema": "ArrangementPreview",
+    "preview_ttl_seconds": 240
+  },
+  "draft": {
+    "schema": "ArrangementDraft",
+    "required": ["track", "start_bar", "end_bar", "operation", "amount"],
+    "additionalProperties": false,
+    "strict_integers": ["track", "start_bar", "end_bar", "amount"],
+    "track_min": 1,
+    "track_max": 128,
+    "within_latest_iteration": true,
+    "max_bars_inclusive": 16,
+    "operations": {
+      "velocity": { "abs_amount_min": 1, "abs_amount_max": 24 },
+      "transpose": { "abs_amount_min": 1, "abs_amount_max": 12, "percussion": false },
+      "echo": { "ticks": [240, 480, 720, 960] },
+      "pulse": { "ticks": [240, 480, 960] }
+    }
+  },
+  "execution": {
+    "route": "POST /api/music/arrangement/execute",
+    "request_schema": "ArrangementExecution",
+    "required": ["preview_id", "confirm"],
+    "additionalProperties": false,
+    "query_parameters": [],
+    "confirm": "create_isolated_arrangement",
+    "preview_id_pattern": "^[a-f0-9]{64}$",
+    "one_shot": true,
+    "automatic_retries": 0,
+    "response_schema": "ArrangementResult",
+    "run_id_pattern": "^[a-f0-9]{16}$",
+    "audited": true
+  },
+  "hub": {
+    "transport": "stdio",
+    "inspection": "hub_inspect_project",
+    "preview": "hub_arrangement_preview",
+    "preview_timeout_seconds": 20,
+    "execute": "hub_arrangement_execute",
+    "execute_timeout_seconds": 120,
+    "common_arguments": ["song_slug", "project_id", "lab_id", "expected_revision", "iteration_revision", "draft"],
+    "execute_only_arguments": ["confirmation"],
+    "ticket_ttl_seconds": 300,
+    "private_fields": ["song_slug", "project_id", "lab_id", "plan_id", "confirmation"]
+  }
+}

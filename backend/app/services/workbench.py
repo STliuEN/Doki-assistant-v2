@@ -1,5 +1,7 @@
 """Built-in capabilities only. A preference never grants an administrative permission."""
 
+from uuid import uuid4
+
 from fastapi import HTTPException
 from sqlalchemy import select
 
@@ -21,6 +23,7 @@ MODULES = (
     ModuleDefinition(id="knowledge", route="/knowledge", dependencies=("embedding", "chroma"),
                      execution="worker", tools=("rag_summary",),
                      jobs=PROJECTION_JOBS),
+    ModuleDefinition(id="music", route="/music"),
 )
 
 
@@ -40,6 +43,10 @@ async def save_workbench(db, owner: str, config: WorkbenchConfig) -> WorkbenchRe
     if row is None:
         row = UserWorkbench(user_id=owner)
         db.add(row)
+    if not config.enabled("music"):
+        row.music_access = None
+    elif not row.music_access:
+        row.music_access = {"epoch": uuid4().hex}
     row.settings = config.model_dump(mode="json")
     await db.flush()
     return describe(await read_workbench(db, owner))

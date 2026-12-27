@@ -38,6 +38,50 @@
         "title": "ApiResponse[Any]",
         "type": "object"
       },
+      "ApiResponse_ArrangementResult_": {
+        "properties": {
+          "code": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "default": 200,
+            "title": "Code"
+          },
+          "correlation_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Correlation Id"
+          },
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ArrangementResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "message": {
+            "default": "success",
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "title": "ApiResponse[ArrangementResult]",
+        "type": "object"
+      },
       "ApiResponse_DeleteMessageResponse_": {
         "properties": {
           "code": {
@@ -124,6 +168,50 @@
           }
         },
         "title": "ApiResponse[DocumentChunksResponse]",
+        "type": "object"
+      },
+      "ApiResponse_IsolatedExport_": {
+        "properties": {
+          "code": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "default": 200,
+            "title": "Code"
+          },
+          "correlation_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Correlation Id"
+          },
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IsolatedExport"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "message": {
+            "default": "success",
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "title": "ApiResponse[IsolatedExport]",
         "type": "object"
       },
       "ApiResponse_KnowledgeDocumentDetail_": {
@@ -300,6 +388,226 @@
           }
         },
         "title": "ApiResponse[MD5Record]",
+        "type": "object"
+      },
+      "ApiResponse_MusicAccess_": {
+        "properties": {
+          "code": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "default": 200,
+            "title": "Code"
+          },
+          "correlation_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Correlation Id"
+          },
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MusicAccess"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "message": {
+            "default": "success",
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "title": "ApiResponse[MusicAccess]",
+        "type": "object"
+      },
+      "ApiResponse_MusicChatAnswer_": {
+        "properties": {
+          "code": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "default": 200,
+            "title": "Code"
+          },
+          "correlation_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Correlation Id"
+          },
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MusicChatAnswer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "message": {
+            "default": "success",
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "title": "ApiResponse[MusicChatAnswer]",
+        "type": "object"
+      },
+      "ApiResponse_MusicChatPreview_": {
+        "properties": {
+          "code": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "default": 200,
+            "title": "Code"
+          },
+          "correlation_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Correlation Id"
+          },
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MusicChatPreview"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "message": {
+            "default": "success",
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "title": "ApiResponse[MusicChatPreview]",
+        "type": "object"
+      },
+      "ApiResponse_MusicProject_": {
+        "properties": {
+          "code": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "default": 200,
+            "title": "Code"
+          },
+          "correlation_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Correlation Id"
+          },
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MusicProject"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "message": {
+            "default": "success",
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "title": "ApiResponse[MusicProject]",
+        "type": "object"
+      },
+      "ApiResponse_MusicResources_": {
+        "properties": {
+          "code": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "default": 200,
+            "title": "Code"
+          },
+          "correlation_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Correlation Id"
+          },
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MusicResources"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "message": {
+            "default": "success",
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "title": "ApiResponse[MusicResources]",
         "type": "object"
       },
       "ApiResponse_NoneType_": {
@@ -1008,6 +1316,256 @@
         "title": "ApiResponse[object]",
         "type": "object"
       },
+      "ArrangementDraft": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "integer"
+          },
+          "end_bar": {
+            "exclusiveMinimum": 0.0,
+            "title": "End Bar",
+            "type": "integer"
+          },
+          "operation": {
+            "enum": [
+              "velocity",
+              "transpose",
+              "echo",
+              "pulse"
+            ],
+            "title": "Operation",
+            "type": "string"
+          },
+          "start_bar": {
+            "exclusiveMinimum": 0.0,
+            "title": "Start Bar",
+            "type": "integer"
+          },
+          "track": {
+            "maximum": 128.0,
+            "minimum": 1.0,
+            "title": "Track",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "track",
+          "start_bar",
+          "end_bar",
+          "operation",
+          "amount"
+        ],
+        "title": "ArrangementDraft",
+        "type": "object"
+      },
+      "ArrangementExecution": {
+        "additionalProperties": false,
+        "properties": {
+          "confirm": {
+            "const": "create_isolated_arrangement",
+            "title": "Confirm",
+            "type": "string"
+          },
+          "preview_id": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Preview Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "preview_id",
+          "confirm"
+        ],
+        "title": "ArrangementExecution",
+        "type": "object"
+      },
+      "ArrangementPreset": {
+        "additionalProperties": false,
+        "properties": {
+          "end_bar": {
+            "exclusiveMinimum": 0.0,
+            "title": "End Bar",
+            "type": "integer"
+          },
+          "operation": {
+            "enum": [
+              "velocity",
+              "transpose",
+              "echo",
+              "pulse"
+            ],
+            "title": "Operation",
+            "type": "string"
+          },
+          "start_bar": {
+            "exclusiveMinimum": 0.0,
+            "title": "Start Bar",
+            "type": "integer"
+          },
+          "track": {
+            "maximum": 128.0,
+            "minimum": 1.0,
+            "title": "Track",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "track",
+          "start_bar",
+          "end_bar",
+          "operation"
+        ],
+        "title": "ArrangementPreset",
+        "type": "object"
+      },
+      "ArrangementPreview": {
+        "additionalProperties": false,
+        "properties": {
+          "added_notes": {
+            "minimum": 0.0,
+            "title": "Added Notes",
+            "type": "integer"
+          },
+          "changed_notes": {
+            "minimum": 0.0,
+            "title": "Changed Notes",
+            "type": "integer"
+          },
+          "cubase_applied": {
+            "const": false,
+            "title": "Cubase Applied",
+            "type": "boolean"
+          },
+          "draft": {
+            "$ref": "#/components/schemas/ArrangementDraft"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "iteration_revision": {
+            "exclusiveMinimum": 0.0,
+            "title": "Iteration Revision",
+            "type": "integer"
+          },
+          "preview_id": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Preview Id",
+            "type": "string"
+          },
+          "project_revision": {
+            "exclusiveMinimum": 0.0,
+            "title": "Project Revision",
+            "type": "integer"
+          },
+          "scope": {
+            "const": "isolated_arrangement",
+            "title": "Scope",
+            "type": "string"
+          },
+          "total_notes": {
+            "exclusiveMinimum": 0.0,
+            "title": "Total Notes",
+            "type": "integer"
+          },
+          "tracks": {
+            "exclusiveMinimum": 0.0,
+            "title": "Tracks",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "project_revision",
+          "iteration_revision",
+          "draft",
+          "changed_notes",
+          "added_notes",
+          "total_notes",
+          "tracks",
+          "scope",
+          "cubase_applied",
+          "preview_id",
+          "expires_at"
+        ],
+        "title": "ArrangementPreview",
+        "type": "object"
+      },
+      "ArrangementResult": {
+        "additionalProperties": false,
+        "properties": {
+          "added_notes": {
+            "minimum": 0.0,
+            "title": "Added Notes",
+            "type": "integer"
+          },
+          "audited": {
+            "const": true,
+            "title": "Audited",
+            "type": "boolean"
+          },
+          "changed_notes": {
+            "minimum": 0.0,
+            "title": "Changed Notes",
+            "type": "integer"
+          },
+          "cubase_applied": {
+            "const": false,
+            "title": "Cubase Applied",
+            "type": "boolean"
+          },
+          "draft": {
+            "$ref": "#/components/schemas/ArrangementDraft"
+          },
+          "iteration_revision": {
+            "exclusiveMinimum": 0.0,
+            "title": "Iteration Revision",
+            "type": "integer"
+          },
+          "project_revision": {
+            "exclusiveMinimum": 0.0,
+            "title": "Project Revision",
+            "type": "integer"
+          },
+          "run_id": {
+            "pattern": "^[a-f0-9]{16}$",
+            "title": "Run Id",
+            "type": "string"
+          },
+          "scope": {
+            "const": "isolated_arrangement",
+            "title": "Scope",
+            "type": "string"
+          },
+          "total_notes": {
+            "exclusiveMinimum": 0.0,
+            "title": "Total Notes",
+            "type": "integer"
+          },
+          "tracks": {
+            "exclusiveMinimum": 0.0,
+            "title": "Tracks",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "project_revision",
+          "iteration_revision",
+          "draft",
+          "changed_notes",
+          "added_notes",
+          "total_notes",
+          "tracks",
+          "scope",
+          "cubase_applied",
+          "run_id",
+          "audited"
+        ],
+        "title": "ArrangementResult",
+        "type": "object"
+      },
       "AssistRequest": {
         "description": "写作辅助请求模型",
         "properties": {
@@ -1025,6 +1583,32 @@
           "content"
         ],
         "title": "AssistRequest",
+        "type": "object"
+      },
+      "AudioSpec": {
+        "properties": {
+          "bit_depth": {
+            "exclusiveMinimum": 0.0,
+            "title": "Bit Depth",
+            "type": "integer"
+          },
+          "ppq": {
+            "exclusiveMinimum": 0.0,
+            "title": "Ppq",
+            "type": "integer"
+          },
+          "sample_rate": {
+            "exclusiveMinimum": 0.0,
+            "title": "Sample Rate",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "sample_rate",
+          "bit_depth",
+          "ppq"
+        ],
+        "title": "AudioSpec",
         "type": "object"
       },
       "AutocompleteRequest": {
@@ -1348,6 +1932,26 @@
         "title": "ContextSettings",
         "type": "object"
       },
+      "CubaseStatus": {
+        "properties": {
+          "protected": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Protected"
+          }
+        },
+        "required": [
+          "protected"
+        ],
+        "title": "CubaseStatus",
+        "type": "object"
+      },
       "DeleteMessageResponse": {
         "description": "删除会话消息响应模型",
         "properties": {
@@ -1529,6 +2133,33 @@
         "title": "GenerationStatus",
         "type": "object"
       },
+      "GpuUsage": {
+        "properties": {
+          "load_percent": {
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Load Percent",
+            "type": "number"
+          },
+          "total_mib": {
+            "exclusiveMinimum": 0.0,
+            "title": "Total Mib",
+            "type": "integer"
+          },
+          "used_mib": {
+            "minimum": 0.0,
+            "title": "Used Mib",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "load_percent",
+          "used_mib",
+          "total_mib"
+        ],
+        "title": "GpuUsage",
+        "type": "object"
+      },
       "GrantDecisionPayload": {
         "additionalProperties": false,
         "properties": {
@@ -1634,6 +2265,49 @@
         "title": "GrantPayload",
         "type": "object"
       },
+      "Grid": {
+        "properties": {
+          "pickup_beats": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Pickup Beats",
+            "type": "number"
+          },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/Section"
+            },
+            "title": "Sections",
+            "type": "array"
+          },
+          "tempo_events": {
+            "items": {
+              "$ref": "#/components/schemas/Tempo"
+            },
+            "title": "Tempo Events",
+            "type": "array"
+          },
+          "time_signatures": {
+            "items": {
+              "$ref": "#/components/schemas/Signature"
+            },
+            "title": "Time Signatures",
+            "type": "array"
+          },
+          "total_bars": {
+            "exclusiveMinimum": 0.0,
+            "title": "Total Bars",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total_bars",
+          "tempo_events",
+          "time_signatures"
+        ],
+        "title": "Grid",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -1710,6 +2384,194 @@
           "config"
         ],
         "title": "IndexUpdate",
+        "type": "object"
+      },
+      "IsolatedExport": {
+        "additionalProperties": false,
+        "description": "Only the aggregate result of the isolated MIDI comparison is public.",
+        "properties": {
+          "actual_notes": {
+            "minimum": 0.0,
+            "title": "Actual Notes",
+            "type": "integer"
+          },
+          "cubase_applied": {
+            "const": false,
+            "title": "Cubase Applied",
+            "type": "boolean"
+          },
+          "exact_tracks": {
+            "minimum": 0.0,
+            "title": "Exact Tracks",
+            "type": "integer"
+          },
+          "export_ppq": {
+            "exclusiveMinimum": 0.0,
+            "title": "Export Ppq",
+            "type": "integer"
+          },
+          "iteration_revision": {
+            "exclusiveMinimum": 0.0,
+            "title": "Iteration Revision",
+            "type": "integer"
+          },
+          "nominal_notes": {
+            "exclusiveMinimum": 0.0,
+            "title": "Nominal Notes",
+            "type": "integer"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "project_revision": {
+            "exclusiveMinimum": 0.0,
+            "title": "Project Revision",
+            "type": "integer"
+          },
+          "scope": {
+            "const": "isolated_midi",
+            "title": "Scope",
+            "type": "string"
+          },
+          "tracks": {
+            "exclusiveMinimum": 0.0,
+            "title": "Tracks",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ok",
+          "project_revision",
+          "iteration_revision",
+          "tracks",
+          "nominal_notes",
+          "actual_notes",
+          "exact_tracks",
+          "export_ppq",
+          "scope",
+          "cubase_applied"
+        ],
+        "title": "IsolatedExport",
+        "type": "object"
+      },
+      "Iteration": {
+        "properties": {
+          "clipped_samples": {
+            "minimum": 0.0,
+            "title": "Clipped Samples",
+            "type": "integer"
+          },
+          "cubase_applied": {
+            "const": false,
+            "title": "Cubase Applied",
+            "type": "boolean"
+          },
+          "cubase_validated": {
+            "title": "Cubase Validated",
+            "type": "boolean"
+          },
+          "end_bar": {
+            "exclusiveMinimum": 0.0,
+            "title": "End Bar",
+            "type": "integer"
+          },
+          "lufs_integrated": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lufs Integrated"
+          },
+          "notes": {
+            "exclusiveMinimum": 0.0,
+            "title": "Notes",
+            "type": "integer"
+          },
+          "revision": {
+            "exclusiveMinimum": 0.0,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "start_bar": {
+            "exclusiveMinimum": 0.0,
+            "title": "Start Bar",
+            "type": "integer"
+          },
+          "tracks": {
+            "exclusiveMinimum": 0.0,
+            "title": "Tracks",
+            "type": "integer"
+          },
+          "trimmed_notes": {
+            "minimum": 0.0,
+            "title": "Trimmed Notes",
+            "type": "integer"
+          },
+          "true_peak_db": {
+            "title": "True Peak Db",
+            "type": "number"
+          },
+          "vocal_mixed": {
+            "title": "Vocal Mixed",
+            "type": "boolean"
+          },
+          "vocal_render": {
+            "enum": [
+              "rendered",
+              "skipped",
+              "blocked",
+              "failed"
+            ],
+            "title": "Vocal Render",
+            "type": "string"
+          }
+        },
+        "required": [
+          "revision",
+          "start_bar",
+          "end_bar",
+          "notes",
+          "tracks",
+          "trimmed_notes",
+          "vocal_render",
+          "vocal_mixed",
+          "lufs_integrated",
+          "true_peak_db",
+          "clipped_samples",
+          "cubase_validated",
+          "cubase_applied"
+        ],
+        "title": "Iteration",
+        "type": "object"
+      },
+      "JobLimits": {
+        "properties": {
+          "jobs": {
+            "minimum": 0.0,
+            "title": "Jobs",
+            "type": "integer"
+          },
+          "realtime": {
+            "title": "Realtime",
+            "type": "boolean"
+          },
+          "threads_per_job": {
+            "exclusiveMinimum": 0.0,
+            "title": "Threads Per Job",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "jobs",
+          "threads_per_job",
+          "realtime"
+        ],
+        "title": "JobLimits",
         "type": "object"
       },
       "KnowledgeDocument": {
@@ -2667,7 +3529,8 @@
               "tools",
               "memory",
               "notes",
-              "knowledge"
+              "knowledge",
+              "music"
             ],
             "title": "Id",
             "type": "string"
@@ -2720,6 +3583,417 @@
           "route"
         ],
         "title": "ModuleDefinition",
+        "type": "object"
+      },
+      "MusicAccess": {
+        "properties": {
+          "project": {
+            "$ref": "#/components/schemas/Permission"
+          },
+          "resources": {
+            "$ref": "#/components/schemas/Permission"
+          }
+        },
+        "required": [
+          "project",
+          "resources"
+        ],
+        "title": "MusicAccess",
+        "type": "object"
+      },
+      "MusicChatAnswer": {
+        "properties": {
+          "arrangement": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ArrangementPreview"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          }
+        },
+        "title": "MusicChatAnswer",
+        "type": "object"
+      },
+      "MusicChatConfirmation": {
+        "additionalProperties": false,
+        "properties": {
+          "confirm": {
+            "const": "send_once",
+            "title": "Confirm",
+            "type": "string"
+          },
+          "language": {
+            "enum": [
+              "zh",
+              "en"
+            ],
+            "title": "Language",
+            "type": "string"
+          },
+          "model_config_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Model Config Id",
+            "type": "string"
+          },
+          "preset": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ArrangementPreset"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "purpose": {
+            "enum": [
+              "analysis",
+              "arrangement"
+            ],
+            "title": "Purpose",
+            "type": "string"
+          },
+          "revision": {
+            "exclusiveMinimum": 0.0,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "session_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session Id"
+          },
+          "token": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "model_config_id",
+          "session_id",
+          "revision",
+          "purpose",
+          "language",
+          "token",
+          "confirm"
+        ],
+        "title": "MusicChatConfirmation",
+        "type": "object"
+      },
+      "MusicChatPreview": {
+        "properties": {
+          "expires_in": {
+            "exclusiveMinimum": 0.0,
+            "title": "Expires In",
+            "type": "integer"
+          },
+          "model_name": {
+            "title": "Model Name",
+            "type": "string"
+          },
+          "origin": {
+            "title": "Origin",
+            "type": "string"
+          },
+          "prompt": {
+            "title": "Prompt",
+            "type": "string"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "token": {
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "expires_in",
+          "model_name",
+          "provider",
+          "origin",
+          "prompt"
+        ],
+        "title": "MusicChatPreview",
+        "type": "object"
+      },
+      "MusicChatSelection": {
+        "additionalProperties": false,
+        "properties": {
+          "language": {
+            "enum": [
+              "zh",
+              "en"
+            ],
+            "title": "Language",
+            "type": "string"
+          },
+          "model_config_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Model Config Id",
+            "type": "string"
+          },
+          "preset": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ArrangementPreset"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "purpose": {
+            "enum": [
+              "analysis",
+              "arrangement"
+            ],
+            "title": "Purpose",
+            "type": "string"
+          },
+          "revision": {
+            "exclusiveMinimum": 0.0,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "session_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session Id"
+          }
+        },
+        "required": [
+          "model_config_id",
+          "session_id",
+          "revision",
+          "purpose",
+          "language"
+        ],
+        "title": "MusicChatSelection",
+        "type": "object"
+      },
+      "MusicConsent": {
+        "additionalProperties": false,
+        "properties": {
+          "confirmation_token": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Confirmation Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "confirmation_token"
+        ],
+        "title": "MusicConsent",
+        "type": "object"
+      },
+      "MusicProject": {
+        "properties": {
+          "alias": {
+            "maxLength": 80,
+            "minLength": 1,
+            "pattern": "^[\\p{L}\\p{N} _.,+#()（）·-]+$",
+            "title": "Alias",
+            "type": "string"
+          },
+          "arrangement_available": {
+            "default": false,
+            "title": "Arrangement Available",
+            "type": "boolean"
+          },
+          "asset_count": {
+            "minimum": 0.0,
+            "title": "Asset Count",
+            "type": "integer"
+          },
+          "audio_spec": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AudioSpec"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "captured_at": {
+            "format": "date-time",
+            "title": "Captured At",
+            "type": "string"
+          },
+          "grid_summary": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Grid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "isolated_export_available": {
+            "title": "Isolated Export Available",
+            "type": "boolean"
+          },
+          "latest_iteration": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Iteration"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "part_adoptions": {
+            "items": {
+              "$ref": "#/components/schemas/Part"
+            },
+            "title": "Part Adoptions",
+            "type": "array"
+          },
+          "revision": {
+            "exclusiveMinimum": 0.0,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "track_count": {
+            "minimum": 0.0,
+            "title": "Track Count",
+            "type": "integer"
+          },
+          "workflow": {
+            "anyOf": [
+              {
+                "enum": [
+                  "original",
+                  "transcription"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Workflow"
+          }
+        },
+        "required": [
+          "alias",
+          "revision",
+          "part_adoptions",
+          "track_count",
+          "asset_count",
+          "isolated_export_available"
+        ],
+        "title": "MusicProject",
+        "type": "object"
+      },
+      "MusicResources": {
+        "properties": {
+          "available_mib": {
+            "minimum": 0.0,
+            "title": "Available Mib",
+            "type": "integer"
+          },
+          "captured_at": {
+            "format": "date-time",
+            "title": "Captured At",
+            "type": "string"
+          },
+          "cpu_percent": {
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Cpu Percent",
+            "type": "number"
+          },
+          "cubase": {
+            "items": {
+              "$ref": "#/components/schemas/CubaseStatus"
+            },
+            "title": "Cubase",
+            "type": "array"
+          },
+          "effective": {
+            "$ref": "#/components/schemas/JobLimits"
+          },
+          "gpu": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/GpuUsage"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gpu"
+          },
+          "logical_processors": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Logical Processors"
+          },
+          "total_mib": {
+            "exclusiveMinimum": 0.0,
+            "title": "Total Mib",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "cpu_percent",
+          "logical_processors",
+          "available_mib",
+          "total_mib",
+          "gpu",
+          "cubase",
+          "effective"
+        ],
+        "title": "MusicResources",
         "type": "object"
       },
       "NoteCreate": {
@@ -3069,6 +4343,46 @@
         "title": "NoteUpdate",
         "type": "object"
       },
+      "Part": {
+        "properties": {
+          "part_name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "pattern": "^[\\p{L}\\p{N} _.,+#()（）·-]+$",
+            "title": "Part Name",
+            "type": "string"
+          },
+          "pending_count": {
+            "minimum": 0.0,
+            "title": "Pending Count",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "confirmed",
+              "needs_review",
+              "candidate"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "version": {
+            "maxLength": 80,
+            "minLength": 1,
+            "pattern": "^[\\p{L}\\p{N} _.,+#()（）·-]+$",
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "part_name",
+          "version",
+          "status",
+          "pending_count"
+        ],
+        "title": "Part",
+        "type": "object"
+      },
       "PasswordPayload": {
         "additionalProperties": false,
         "properties": {
@@ -3097,6 +4411,54 @@
           "confirm_password"
         ],
         "title": "PasswordPayload",
+        "type": "object"
+      },
+      "Permission": {
+        "properties": {
+          "alias": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "minLength": 1,
+                "pattern": "^[\\p{L}\\p{N} _.,+#()（）·-]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alias"
+          },
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "confirmation_token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmation Token"
+          },
+          "granted": {
+            "title": "Granted",
+            "type": "boolean"
+          },
+          "includes_isolated_export": {
+            "default": false,
+            "title": "Includes Isolated Export",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "available",
+          "granted"
+        ],
+        "title": "Permission",
         "type": "object"
       },
       "ProfilePayload": {
@@ -3779,6 +5141,34 @@
         "title": "RerankerSwitchRequest",
         "type": "object"
       },
+      "Section": {
+        "properties": {
+          "bar": {
+            "exclusiveMinimum": 0.0,
+            "title": "Bar",
+            "type": "integer"
+          },
+          "beat": {
+            "minimum": 1.0,
+            "title": "Beat",
+            "type": "number"
+          },
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "pattern": "^[\\p{L}\\p{N} _.,+#()（）·-]+$",
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "bar",
+          "beat",
+          "name"
+        ],
+        "title": "Section",
+        "type": "object"
+      },
       "SessionMessagesResponse": {
         "description": "会话消息列表响应模型",
         "properties": {
@@ -3831,6 +5221,39 @@
           "history"
         ],
         "title": "SessionResponse",
+        "type": "object"
+      },
+      "Signature": {
+        "properties": {
+          "bar": {
+            "exclusiveMinimum": 0.0,
+            "title": "Bar",
+            "type": "integer"
+          },
+          "denominator": {
+            "enum": [
+              1,
+              2,
+              4,
+              8,
+              16,
+              32
+            ],
+            "title": "Denominator",
+            "type": "integer"
+          },
+          "numerator": {
+            "exclusiveMinimum": 0.0,
+            "title": "Numerator",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "bar",
+          "numerator",
+          "denominator"
+        ],
+        "title": "Signature",
         "type": "object"
       },
       "SkillActivateRequest": {
@@ -5003,6 +6426,33 @@
         "title": "SkillVersionsResponse",
         "type": "object"
       },
+      "Tempo": {
+        "properties": {
+          "bar": {
+            "exclusiveMinimum": 0.0,
+            "title": "Bar",
+            "type": "integer"
+          },
+          "beat": {
+            "minimum": 1.0,
+            "title": "Beat",
+            "type": "number"
+          },
+          "bpm": {
+            "exclusiveMaximum": 400.0,
+            "exclusiveMinimum": 20.0,
+            "title": "Bpm",
+            "type": "number"
+          }
+        },
+        "required": [
+          "bar",
+          "beat",
+          "bpm"
+        ],
+        "title": "Tempo",
+        "type": "object"
+      },
       "ToolPayload": {
         "properties": {
           "category": {
@@ -5151,7 +6601,8 @@
                 "tools",
                 "memory",
                 "notes",
-                "knowledge"
+                "knowledge",
+                "music"
               ],
               "type": "string"
             },
@@ -5173,7 +6624,8 @@
                 "tools",
                 "memory",
                 "notes",
-                "knowledge"
+                "knowledge",
+                "music"
               ],
               "type": "string"
             },
@@ -5190,7 +6642,8 @@
               "tools",
               "memory",
               "notes",
-              "knowledge"
+              "knowledge",
+              "music"
             ],
             "title": "Home",
             "type": "string"
@@ -5215,7 +6668,8 @@
                 "tools",
                 "memory",
                 "notes",
-                "knowledge"
+                "knowledge",
+                "music"
               ],
               "type": "string"
             },
@@ -8484,6 +9938,358 @@
         "summary": "Test Saved Model Config",
         "tags": [
           "model-config"
+        ]
+      }
+    },
+    "/api/music/access": {
+      "get": {
+        "operationId": "get_music_access_api_music_access_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_MusicAccess_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Music Access",
+        "tags": [
+          "music"
+        ]
+      }
+    },
+    "/api/music/access/{scope}": {
+      "delete": {
+        "operationId": "revoke_music_access_api_music_access__scope__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scope",
+            "required": true,
+            "schema": {
+              "enum": [
+                "project",
+                "resources"
+              ],
+              "title": "Scope",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_MusicAccess_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Revoke Music Access",
+        "tags": [
+          "music"
+        ]
+      },
+      "put": {
+        "operationId": "grant_music_access_api_music_access__scope__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scope",
+            "required": true,
+            "schema": {
+              "enum": [
+                "project",
+                "resources"
+              ],
+              "title": "Scope",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MusicConsent"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_MusicAccess_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Grant Music Access",
+        "tags": [
+          "music"
+        ]
+      }
+    },
+    "/api/music/arrangement/execute": {
+      "post": {
+        "operationId": "execute_arrangement_api_music_arrangement_execute_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ArrangementExecution"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_ArrangementResult_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Execute Arrangement",
+        "tags": [
+          "music"
+        ]
+      }
+    },
+    "/api/music/chat/confirm": {
+      "post": {
+        "operationId": "confirm_music_chat_api_music_chat_confirm_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MusicChatConfirmation"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_MusicChatAnswer_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Confirm Music Chat",
+        "tags": [
+          "music"
+        ]
+      }
+    },
+    "/api/music/chat/preview": {
+      "post": {
+        "operationId": "preview_music_chat_api_music_chat_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MusicChatSelection"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_MusicChatPreview_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Preview Music Chat",
+        "tags": [
+          "music"
+        ]
+      }
+    },
+    "/api/music/project": {
+      "get": {
+        "operationId": "get_music_project_api_music_project_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_MusicProject_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Music Project",
+        "tags": [
+          "music"
+        ]
+      }
+    },
+    "/api/music/project/isolated-export": {
+      "get": {
+        "operationId": "verify_isolated_export_api_music_project_isolated_export_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_IsolatedExport_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Verify Isolated Export",
+        "tags": [
+          "music"
+        ]
+      }
+    },
+    "/api/music/resources": {
+      "get": {
+        "operationId": "get_music_resources_api_music_resources_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_MusicResources_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Music Resources",
+        "tags": [
+          "music"
         ]
       }
     },

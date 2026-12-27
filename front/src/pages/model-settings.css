@@ -1,0 +1,119 @@
+.model-settings {
+  container: models / inline-size;
+  color: var(--color-text);
+  font-size: 14px;
+}
+.model-settings :where(button:disabled, fieldset:disabled) { opacity: .58 }
+.model-hint { margin-top: 5px; color: var(--color-text-secondary); font-size: 13px; line-height: 1.6 }
+.model-list { overflow-wrap: anywhere }
+.model-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 308px;
+  gap: 20px;
+  align-items: center;
+  padding: 19px 21px;
+}
+.model-head {
+  border-radius: 15px 15px 0 0;
+  background: var(--color-bg-secondary);
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 550;
+  padding-block: 12px;
+}
+.model-head span:last-child { text-align: right; padding-inline-end: 10px }
+.model-item, .model-notice { border-top: 1px solid var(--color-border-light) }
+.model-item:last-child { border-radius: 0 0 15px 15px }
+.model-item[data-editing="true"] { background: color-mix(in srgb, var(--color-accent-bg) 50%, var(--color-card)) }
+.model-identity { display: flex; gap: 12px; align-items: flex-start }
+.model-identity > div { min-width: 0 }
+.model-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  background: var(--color-accent-bg);
+  color: var(--color-accent);
+}
+.model-identity h2 { font-size: 15px; line-height: 1.45; font-weight: 600 }
+.model-meta, .model-actions, .model-notice, .model-footer { display: flex; align-items: center; flex-wrap: wrap; gap: 8px }
+.model-meta, .model-endpoint span { color: var(--color-text-secondary); font-size: 12px; margin-top: 5px }
+.model-tag { padding: 2px 7px; border-radius: 6px; background: var(--color-bg-secondary); font-size: 11px }
+.model-tag.primary { color: var(--color-accent); background: var(--color-accent-bg) }
+.model-endpoint { overflow-wrap: anywhere }
+.model-endpoint p { font: 13px/1.6 var(--font-mono) }
+.model-endpoint span { display: block }
+.model-actions { justify-content: flex-end }
+.model-item .model-actions { gap: 3px }
+.model-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 8px;
+  min-height: 36px;
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  border-radius: 9px;
+}
+.model-action:hover { background: var(--color-bg-tertiary); color: var(--color-accent) }
+.model-settings .model-remove:hover { color: var(--color-danger); background: var(--color-danger-bg) }
+.model-notice { justify-content: center; padding: 28px 16px; color: var(--color-text-secondary) }
+.model-editor {
+  padding: clamp(16px, 3cqw, 28px);
+  margin-top: 24px;
+  scroll-margin-top: 20px;
+}
+.model-editor:focus { outline: none }
+.model-editor:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px }
+.model-editor h2 { font-size: 17px; font-weight: 600; margin-bottom: 20px; overflow-wrap: anywhere }
+.model-editor fieldset { min-width: 0 }
+.model-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 20px }
+.model-fields label { display: grid; gap: 7px; min-width: 0; color: var(--color-text-secondary); font-size: 13px }
+.model-fields :is(input, select) {
+  color: var(--color-text);
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: 9px;
+  font-size: 14px;
+  padding: 9px 12px;
+  width: 100%;
+  min-width: 0;
+  height: 42px;
+  text-overflow: ellipsis;
+}
+.model-fields :is(input, select):focus { border-color: var(--color-accent); outline: 3px solid var(--color-accent-bg) }
+.model-local, .model-key { grid-column: 1 / -1 }
+.model-local { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 4px 10px }
+.model-local .quiet-action { min-height: 42px }
+.model-local .model-hint { grid-column: 1 / -1 }
+.model-error { margin-top: 14px; color: var(--color-danger) }
+.model-footer { justify-content: space-between; gap: 14px; border-top: 1px solid var(--color-border-light); padding-top: 18px; margin-top: 22px }
+.model-footer label { display: inline-flex; align-items: center; gap: 8px; color: var(--color-text-secondary) }
+.model-footer input { width: 16px; height: 16px; accent-color: var(--solid) }
+@container models (max-width: 780px) {
+  .model-list.panel { display: grid; gap: 12px; border: 0; background: transparent }
+  .model-head { display: none }
+  .model-item, .model-item:last-child {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 14px;
+    border: 1px solid var(--color-border);
+    border-radius: 14px;
+    padding: 16px;
+    background: var(--color-card);
+  }
+  .model-item[data-editing="true"] { border-color: var(--color-accent) }
+  .model-item .model-actions { grid-column: 1 / -1; border-top: 1px solid var(--color-border-light); padding-top: 8px; margin-bottom: -7px }
+  .model-action { min-height: 44px }
+}
+@container models (max-width: 550px) {
+  .model-item, .model-item:last-child, .model-fields { grid-template-columns: minmax(0, 1fr) }
+  .model-item .model-actions { justify-content: flex-start }
+  .model-action { padding-inline: 6px }
+  .model-remove { margin-inline-start: auto }
+  .model-footer .model-actions { justify-content: flex-start; gap: 6px }
+  .model-footer .model-actions button { padding-inline: 10px; min-height: 42px }
+  .model-fields :is(input, select) { font-size: 16px }
+}

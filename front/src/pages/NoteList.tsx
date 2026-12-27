@@ -71,8 +71,9 @@ export default function NoteList() {
   const [category, setCategory] = useState('')
   const [searchQuery, setSearchQuery] = useState('')
   const [loading, setLoading] = useState(false)
-  const [hasMore, setHasMore] = useState(true)
-  const sentinelRef = useRef<HTMLDivElement>(null)
+  const [hasMore, setHasMore] = useState(false)
+  const request = useRef(0)
+  const [failed, setFailed] = useState(false)
 
   const [selectMode, setSelectMode] = useState(false)
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
@@ -90,7 +91,9 @@ export default function NoteList() {
   const [categoryCounts, setCategoryCounts] = useState<Record<string, number>>({})
 
   const loadNotes = useCallback(async (pageNum: number, reset = false) => {
+    const id = ++request.current
     setLoading(true)
+    setFailed(false)
     try {
       let result: { data?: NoteListResponse; message?: string }
       if (searchQuery) {
@@ -102,6 +105,7 @@ export default function NoteList() {
           category: category || undefined,
         })
       }
+      if (id !== request.current) return
       const items = (result.data?.notes || []) as Note[]
       const totalCount = result.data?.total_count || 0
       if (reset) {
@@ -109,11 +113,12 @@ export default function NoteList() {
       } else {
         setNotes((prev) => [...prev, ...items])
       }
-      setHasMore(pageNum * 20 < totalCount)
+      setPage(pageNum)
+      setHasMore(!searchQuery && pageNum * 20 < totalCount)
     } catch {
-      // ignore
+      if (id === request.current) setFailed(true)
     } finally {
-      setLoading(false)
+      if (id === request.current) setLoading(false)
     }
   }, [category, searchQuery])
 
@@ -134,34 +139,23 @@ export default function NoteList() {
   }, [])
 
   useEffect(() => {
-    setPage(1)
-    loadNotes(1, true)
-  }, [category, loadNotes, searchQuery])
+    const ref = request
+    const timeout = window.setTimeout(() => {
+      setNotes([])
+      setPage(0)
+      void loadNotes(1, true)
+    }, searchQuery ? 240 : 0)
+    return () => {
+      ref.current++
+      clearTimeout(timeout)
+    }
+  }, [loadNotes, searchQuery])
 
   useEffect(() => {
     refreshCategories(extraCategories)
   }, [extraCategories, refreshCategories])
 
-  useEffect(() => {
-    const el = sentinelRef.current
-    if (!el) return
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting && hasMore && !loading && page > 1) {
-          loadNotes(page)
-        }
-      },
-      { threshold: 0.1 }
-    )
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [hasMore, loadNotes, loading, page])
-
-  const handleSearch = (e: React.FormEvent) => {
-    e.preventDefault()
-    setPage(1)
-    loadNotes(1, true)
-  }
+  const handleSearch = (e: React.FormEvent) => e.preventDefault()
 
   const formatDate = (dateStr: string) => {
     const d = new Date(dateStr)
@@ -323,15 +317,15 @@ export default function NoteList() {
   }
 
   return (
-    <div className="max-w-4xl mx-auto py-8 px-6">
-      <div className="flex items-center justify-between mb-6">
-        <h1 className="font-heading text-xl font-semibold text-[var(--color-text)]">
+    <div className="page-frame">
+      <div className="page-top">
+        <h1 className="page-title">
           {selectMode ? t('note.batch.selected', { count: selectedIds.size }) : t('note.title')}
         </h1>
         {!selectMode && (
           <button
             onClick={() => navigate('/notes/new')}
-            className="flex items-center gap-2 px-4 py-2 rounded-md bg-[var(--color-accent)] text-white text-sm hover:bg-blue-700 transition-colors"
+            className="primary-action"
           >
             <Plus size={16} />
             {t('note.newNote')}
@@ -355,7 +349,7 @@ export default function NoteList() {
               <input
                 type="text"
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                onChange={(e) => { setSearchQuery(e.target.value); setCategory(''); setHasMore(false) }}
                 placeholder={t('note.search')}
                 className="w-full pl-9 pr-4 py-2 rounded-md border border-[var(--color-border)] bg-[var(--color-card)] text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-placeholder)] focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]"
               />
@@ -373,7 +367,13 @@ export default function NoteList() {
             {allCategories.map((cat) => (
               <button
                 key={cat.value}
-                onClick={() => setCategory(cat.value)}
+                aria-pressed={category === cat.value}
+                onClick={() => {
+                  if (category === cat.value && !searchQuery) return
+                  setCategory(cat.value)
+                  setSearchQuery('')
+                  setHasMore(false)
+                }}
                 className={`px-3 py-1.5 text-xs rounded-md transition-colors ${
                   category === cat.value
                     ? 'bg-[var(--color-accent-bg)] text-[var(--color-accent)]'
@@ -402,10 +402,10 @@ export default function NoteList() {
         />
       )}
 
-      {notes.length === 0 && !loading ? (
+      {notes.length === 0 && !loading && !failed ? (
         <EmptyState
           icon={<FileText size={48} />}
-          message={t('note.empty')}
+          message={t(searchQuery || category ? 'desk.noResults' : 'note.empty')}
           action={
             <button onClick={() => navigate('/notes/new')} className="px-4 py-2 text-sm rounded-md bg-[var(--color-accent)] text-white">
               {t('note.newNote')}
@@ -413,17 +413,24 @@ export default function NoteList() {
           }
         />
       ) : (
-        <div className="grid gap-3">
+        <div className="note-grid">
           {notes.map((note) => {
             const isSelected = selectedIds.has(note.id)
             return (
               <div
                 key={note.id}
+                tabIndex={0}
+                onKeyDown={e => {
+                  if (e.currentTarget === e.target && e.key === 'Enter') {
+                    if (selectMode) toggleNoteSelection(note.id)
+                    else navigate('/notes/' + note.id)
+                  }
+                }}
                 onPointerDown={(e) => handlePointerDown(note.id, e)}
                 onPointerUp={() => handlePointerUp(note.id)}
                 onPointerMove={handlePointerMove}
                 onPointerLeave={clearLongPress}
-                className={`px-5 py-4 rounded-lg bg-[var(--color-card)] border cursor-pointer transition-colors ${
+                className={`px-5 py-5 rounded-2xl bg-[var(--color-card)] border cursor-pointer transition-colors ${
                   isSelected
                     ? 'border-[var(--color-accent)] ring-1 ring-[var(--color-accent)]'
                     : 'border-[var(--color-border)] hover:border-[var(--color-accent)]'
@@ -437,7 +444,7 @@ export default function NoteList() {
                   )}
                   <div className="flex-1 min-w-0">
                     <div className="flex items-start justify-between mb-1">
-                      <h3 className="text-sm font-medium text-[var(--color-text)] truncate">{note.title || '无标题'}</h3>
+                      <h3 className="text-base font-semibold text-[var(--color-text)] truncate">{note.title || '无标题'}</h3>
                       <div className="flex items-center gap-1 shrink-0 ml-3">
                         <button
                           onClick={(e) => handlePin(e, note.id)}
@@ -454,7 +461,7 @@ export default function NoteList() {
                         <span className="text-xs text-[var(--color-text-tertiary)]">{formatDate(note.created_at)}</span>
                       </div>
                     </div>
-                    <p className="text-xs text-[var(--color-text-secondary)] line-clamp-2 mb-2">{note.content?.slice(0, 200)}</p>
+                    <p className="text-sm leading-6 text-[var(--color-text-secondary)] line-clamp-3 my-3">{note.content?.slice(0, 200)}</p>
                     <div className="flex items-center gap-2 flex-wrap">
                       {note.tags?.map((tag: string) => (
                         <TagBadge key={tag} tag={tag} />
@@ -474,7 +481,10 @@ export default function NoteList() {
         </div>
       )}
 
-      <div ref={sentinelRef} className="h-4" />
+      {!loading && (failed || hasMore) && <div className="mt-5 text-center">
+        {failed && <p role="alert" className="mb-2 text-sm text-[var(--color-danger)]">{t('desk.loadFailed')}</p>}
+        <button className="quiet-action" onClick={() => void loadNotes(page + 1, page === 0)}>{t(failed ? 'workbench.retry' : 'desk.more')}</button>
+      </div>}
       {loading && (
         <div className="flex justify-center py-4">
           <div className="w-5 h-5 border-2 border-[var(--color-border)] border-t-[var(--color-accent)] rounded-full animate-spin" />

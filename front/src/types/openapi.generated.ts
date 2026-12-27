@@ -1083,6 +1083,122 @@ export interface paths {
       }
     }
   }
+  "/api/music/access": {
+    get: {
+      responses: {
+        "200": {
+          "application/json": components['schemas']["ApiResponse_MusicAccess_"]
+        }
+      }
+    }
+  }
+  "/api/music/access/{scope}": {
+    put: {
+      parameters: {
+        path: {
+          scope: "project" | "resources"
+        }
+      }
+      requestBody: {
+        "application/json": components['schemas']["MusicConsent"]
+      }
+      responses: {
+        "200": {
+          "application/json": components['schemas']["ApiResponse_MusicAccess_"]
+        }
+        "422": {
+          "application/json": components['schemas']["HTTPValidationError"]
+        }
+      }
+    }
+    delete: {
+      parameters: {
+        path: {
+          scope: "project" | "resources"
+        }
+      }
+      responses: {
+        "200": {
+          "application/json": components['schemas']["ApiResponse_MusicAccess_"]
+        }
+        "422": {
+          "application/json": components['schemas']["HTTPValidationError"]
+        }
+      }
+    }
+  }
+  "/api/music/arrangement/execute": {
+    post: {
+      requestBody: {
+        "application/json": components['schemas']["ArrangementExecution"]
+      }
+      responses: {
+        "200": {
+          "application/json": components['schemas']["ApiResponse_ArrangementResult_"]
+        }
+        "422": {
+          "application/json": components['schemas']["HTTPValidationError"]
+        }
+      }
+    }
+  }
+  "/api/music/chat/confirm": {
+    post: {
+      requestBody: {
+        "application/json": components['schemas']["MusicChatConfirmation"]
+      }
+      responses: {
+        "200": {
+          "application/json": components['schemas']["ApiResponse_MusicChatAnswer_"]
+        }
+        "422": {
+          "application/json": components['schemas']["HTTPValidationError"]
+        }
+      }
+    }
+  }
+  "/api/music/chat/preview": {
+    post: {
+      requestBody: {
+        "application/json": components['schemas']["MusicChatSelection"]
+      }
+      responses: {
+        "200": {
+          "application/json": components['schemas']["ApiResponse_MusicChatPreview_"]
+        }
+        "422": {
+          "application/json": components['schemas']["HTTPValidationError"]
+        }
+      }
+    }
+  }
+  "/api/music/project": {
+    get: {
+      responses: {
+        "200": {
+          "application/json": components['schemas']["ApiResponse_MusicProject_"]
+        }
+      }
+    }
+  }
+  "/api/music/project/isolated-export": {
+    get: {
+      responses: {
+        "200": {
+          "application/json": components['schemas']["ApiResponse_IsolatedExport_"]
+        }
+      }
+    }
+  }
+  "/api/music/resources": {
+    get: {
+      responses: {
+        "200": {
+          "application/json": components['schemas']["ApiResponse_MusicResources_"]
+        }
+      }
+    }
+  }
   "/api/note-template/create": {
     post: {
       requestBody: {
@@ -2294,6 +2410,12 @@ export interface components {
       data?: unknown
       message?: string
     }
+    ApiResponse_ArrangementResult_: {
+      code?: number | string
+      correlation_id?: string | null
+      data?: components['schemas']["ArrangementResult"] | null
+      message?: string
+    }
     ApiResponse_DeleteMessageResponse_: {
       code?: number | string
       correlation_id?: string | null
@@ -2304,6 +2426,12 @@ export interface components {
       code?: number | string
       correlation_id?: string | null
       data?: components['schemas']["DocumentChunksResponse"] | null
+      message?: string
+    }
+    ApiResponse_IsolatedExport_: {
+      code?: number | string
+      correlation_id?: string | null
+      data?: components['schemas']["IsolatedExport"] | null
       message?: string
     }
     ApiResponse_KnowledgeDocumentDetail_: {
@@ -2328,6 +2456,36 @@ export interface components {
       code?: number | string
       correlation_id?: string | null
       data?: components['schemas']["MD5Record"] | null
+      message?: string
+    }
+    ApiResponse_MusicAccess_: {
+      code?: number | string
+      correlation_id?: string | null
+      data?: components['schemas']["MusicAccess"] | null
+      message?: string
+    }
+    ApiResponse_MusicChatAnswer_: {
+      code?: number | string
+      correlation_id?: string | null
+      data?: components['schemas']["MusicChatAnswer"] | null
+      message?: string
+    }
+    ApiResponse_MusicChatPreview_: {
+      code?: number | string
+      correlation_id?: string | null
+      data?: components['schemas']["MusicChatPreview"] | null
+      message?: string
+    }
+    ApiResponse_MusicProject_: {
+      code?: number | string
+      correlation_id?: string | null
+      data?: components['schemas']["MusicProject"] | null
+      message?: string
+    }
+    ApiResponse_MusicResources_: {
+      code?: number | string
+      correlation_id?: string | null
+      data?: components['schemas']["MusicResources"] | null
       message?: string
     }
     ApiResponse_NoneType_: {
@@ -2426,9 +2584,57 @@ export interface components {
       data?: unknown | null
       message?: string
     }
+    ArrangementDraft: {
+      amount: number
+      end_bar: number
+      operation: "velocity" | "transpose" | "echo" | "pulse"
+      start_bar: number
+      track: number
+    }
+    ArrangementExecution: {
+      confirm: "create_isolated_arrangement"
+      preview_id: string
+    }
+    ArrangementPreset: {
+      end_bar: number
+      operation: "velocity" | "transpose" | "echo" | "pulse"
+      start_bar: number
+      track: number
+    }
+    ArrangementPreview: {
+      added_notes: number
+      changed_notes: number
+      cubase_applied: false
+      draft: components['schemas']["ArrangementDraft"]
+      expires_at: string
+      iteration_revision: number
+      preview_id: string
+      project_revision: number
+      scope: "isolated_arrangement"
+      total_notes: number
+      tracks: number
+    }
+    ArrangementResult: {
+      added_notes: number
+      audited: true
+      changed_notes: number
+      cubase_applied: false
+      draft: components['schemas']["ArrangementDraft"]
+      iteration_revision: number
+      project_revision: number
+      run_id: string
+      scope: "isolated_arrangement"
+      total_notes: number
+      tracks: number
+    }
     AssistRequest: {
       action?: string
       content: string
+    }
+    AudioSpec: {
+      bit_depth: number
+      ppq: number
+      sample_rate: number
     }
     AutocompleteRequest: {
       context: string
@@ -2486,6 +2692,9 @@ export interface components {
       mode?: string
       recent_turns?: number | null
     }
+    CubaseStatus: {
+      protected: boolean | null
+    }
     DeleteMessageResponse: {
       deleted_ids: number[]
       session_id: string
@@ -2515,6 +2724,11 @@ export interface components {
       chunks: number
       staging: string | null
     }
+    GpuUsage: {
+      load_percent: number
+      total_mib: number
+      used_mib: number
+    }
     GrantDecisionPayload: {
       expected_content_digest: string
       expected_policy_revision: number
@@ -2531,6 +2745,13 @@ export interface components {
       target_id: string
       target_type: string
     }
+    Grid: {
+      pickup_beats?: number
+      sections?: components['schemas']["Section"][]
+      tempo_events: components['schemas']["Tempo"][]
+      time_signatures: components['schemas']["Signature"][]
+      total_bars: number
+    }
     HTTPValidationError: {
       detail?: components['schemas']["ValidationError"][]
     }
@@ -2544,6 +2765,38 @@ export interface components {
     IndexUpdate: {
       config: components['schemas']["IndexConfig"]
       expected_revision?: number | null
+    }
+    IsolatedExport: {
+      actual_notes: number
+      cubase_applied: false
+      exact_tracks: number
+      export_ppq: number
+      iteration_revision: number
+      nominal_notes: number
+      ok: boolean
+      project_revision: number
+      scope: "isolated_midi"
+      tracks: number
+    }
+    Iteration: {
+      clipped_samples: number
+      cubase_applied: false
+      cubase_validated: boolean
+      end_bar: number
+      lufs_integrated: number | null
+      notes: number
+      revision: number
+      start_bar: number
+      tracks: number
+      trimmed_notes: number
+      true_peak_db: number
+      vocal_mixed: boolean
+      vocal_render: "rendered" | "skipped" | "blocked" | "failed"
+    }
+    JobLimits: {
+      jobs: number
+      realtime: boolean
+      threads_per_job: number
     }
     KnowledgeDocument: {
       chunk_count: number
@@ -2665,13 +2918,74 @@ export interface components {
       dependencies?: string[]
       events?: string[]
       execution?: "request" | "stream" | "worker"
-      id: "chat" | "translate" | "sessions" | "skills" | "tools" | "memory" | "notes" | "knowledge"
+      id: "chat" | "translate" | "sessions" | "skills" | "tools" | "memory" | "notes" | "knowledge" | "music"
       jobs?: string[]
       route: string
       scope?: "user" | "admin-managed"
       steps?: string[]
       tools?: string[]
       version?: number
+    }
+    MusicAccess: {
+      project: components['schemas']["Permission"]
+      resources: components['schemas']["Permission"]
+    }
+    MusicChatAnswer: {
+      arrangement?: components['schemas']["ArrangementPreview"] | null
+      text?: string | null
+    }
+    MusicChatConfirmation: {
+      confirm: "send_once"
+      language: "zh" | "en"
+      model_config_id: string
+      preset?: components['schemas']["ArrangementPreset"] | null
+      purpose: "analysis" | "arrangement"
+      revision: number
+      session_id: string | null
+      token: string
+    }
+    MusicChatPreview: {
+      expires_in: number
+      model_name: string
+      origin: string
+      prompt: string
+      provider: string
+      token: string
+    }
+    MusicChatSelection: {
+      language: "zh" | "en"
+      model_config_id: string
+      preset?: components['schemas']["ArrangementPreset"] | null
+      purpose: "analysis" | "arrangement"
+      revision: number
+      session_id: string | null
+    }
+    MusicConsent: {
+      confirmation_token: string
+    }
+    MusicProject: {
+      alias: string
+      arrangement_available?: boolean
+      asset_count: number
+      audio_spec?: components['schemas']["AudioSpec"] | null
+      captured_at?: string
+      grid_summary?: components['schemas']["Grid"] | null
+      isolated_export_available: boolean
+      latest_iteration?: components['schemas']["Iteration"] | null
+      part_adoptions: components['schemas']["Part"][]
+      revision: number
+      track_count: number
+      workflow?: "original" | "transcription" | null
+    }
+    MusicResources: {
+      available_mib: number
+      captured_at?: string
+      cpu_percent: number
+      cubase: components['schemas']["CubaseStatus"][]
+      effective: components['schemas']["JobLimits"]
+      gpu: components['schemas']["GpuUsage"][] | null
+      logical_processors: number | null
+      total_mib: number
     }
     NoteCreate: {
       category?: string | null
@@ -2720,10 +3034,23 @@ export interface components {
       tags?: string[] | null
       title?: string | null
     }
+    Part: {
+      part_name: string
+      pending_count: number
+      status: "confirmed" | "needs_review" | "candidate"
+      version: string
+    }
     PasswordPayload: {
       confirm_password: string
       new_password: string
       old_password: string
+    }
+    Permission: {
+      alias?: string | null
+      available: boolean
+      confirmation_token?: string | null
+      granted: boolean
+      includes_isolated_export?: boolean
     }
     ProfilePayload: {
       avatar?: string | null
@@ -2818,6 +3145,11 @@ export interface components {
       torch_dtype?: string
       trust_remote_code?: boolean
     }
+    Section: {
+      bar: number
+      beat: number
+      name: string
+    }
     SessionMessagesResponse: {
       messages: components['schemas']["ChatMessageResponse"][]
       session_id: string
@@ -2825,6 +3157,11 @@ export interface components {
     SessionResponse: {
       history: unknown[][]
       session_id: string
+    }
+    Signature: {
+      bar: number
+      denominator: 1 | 2 | 4 | 8 | 16 | 32
+      numerator: number
     }
     SkillActivateRequest: {
       expected_revision: number
@@ -3006,6 +3343,11 @@ export interface components {
     SkillVersionsResponse: {
       versions: components['schemas']["SkillVersionResponse"][]
     }
+    Tempo: {
+      bar: number
+      beat: number
+      bpm: number
+    }
     ToolPayload: {
       category?: string
       default?: boolean
@@ -3028,13 +3370,13 @@ export interface components {
     WorkbenchConfig: {
       confirmation?: "confirm" | "block"
       default_model_id?: string | null
-      disabled?: ("chat" | "translate" | "sessions" | "skills" | "tools" | "memory" | "notes" | "knowledge")[]
+      disabled?: ("chat" | "translate" | "sessions" | "skills" | "tools" | "memory" | "notes" | "knowledge" | "music")[]
       doki_rag_mcp?: boolean
-      hidden?: ("chat" | "translate" | "sessions" | "skills" | "tools" | "memory" | "notes" | "knowledge")[]
-      home?: "chat" | "translate" | "sessions" | "skills" | "tools" | "memory" | "notes" | "knowledge"
+      hidden?: ("chat" | "translate" | "sessions" | "skills" | "tools" | "memory" | "notes" | "knowledge" | "music")[]
+      home?: "chat" | "translate" | "sessions" | "skills" | "tools" | "memory" | "notes" | "knowledge" | "music"
       mcp_tools?: boolean
       note_tools?: boolean
-      order?: ("chat" | "translate" | "sessions" | "skills" | "tools" | "memory" | "notes" | "knowledge")[]
+      order?: ("chat" | "translate" | "sessions" | "skills" | "tools" | "memory" | "notes" | "knowledge" | "music")[]
       retrieval_tool?: boolean
       translation_glossary?: string
       workspace_prompt?: string

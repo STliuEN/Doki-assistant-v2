@@ -37,11 +37,13 @@ export default function KnowledgeBase() {
   const { start: startSSE } = useSSE()
   const [docs, setDocs] = useState<KnowledgeDocument[]>([])
   const [ragStatus, setRagStatus] = useState<RagStatus | null>(null)
+  const listRequest = useRef(0)
   const ragVersion = useRef('')
   const [loading, setLoading] = useState(true)
   const [uploadFiles, setUploadFiles] = useState<UploadFile[]>([])
-  const [uploadTotal, setUploadTotal] = useState(0)
-  const [uploadDone, setUploadDone] = useState(0)
+  const successes = uploadFiles.filter(file => file.status === 'success').length
+  const failures = uploadFiles.filter(file => file.status === 'fail').length
+  const processing = uploadFiles.length - successes - failures
   const [dragOver, setDragOver] = useState(false)
   const [showClean, setShowClean] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState<KnowledgeDocument | null>(null)
@@ -50,6 +52,7 @@ export default function KnowledgeBase() {
   const [embeddingBaseUrl, setEmbeddingBaseUrl] = useState(DEFAULT_OLLAMA_BASE_URL)
   const [embeddingModel, setEmbeddingModel] = useState('')
   const [embeddingModels, setEmbeddingModels] = useState<string[]>([])
+  const embeddingRequest = useRef(0)
   const [loadingEmbeddingModels, setLoadingEmbeddingModels] = useState(false)
   const [switchingEmbedding, setSwitchingEmbedding] = useState(false)
   const [reranker, setReranker] = useState<RerankerConfig | null>(null)
@@ -65,20 +68,24 @@ export default function KnowledgeBase() {
   const rerankerModelPathRef = useRef('')
 
   const loadDocs = useCallback(async () => {
+    const request = ++listRequest.current
     setLoading(true)
     try {
       const res = await knowledgeApi.list()
+      if (request !== listRequest.current) return
       const documents = (res.data as { documents: KnowledgeDocument[] } | undefined)?.documents || []
       setDocs(documents)
       setUploadFiles(previous => previous.map(file => {
         const document = documents.find(value => value.id === file.documentId)
-        return file.status === 'queued' && document?.status === 'indexed'
+        if (file.status !== 'queued') return file
+        if (document?.status === 'failed') return { ...file, status: 'fail', error: document.error_message || '索引构建失败，请重试' }
+        return document?.status === 'indexed'
           ? { ...file, status: 'success', progress: 100, chunkCount: document.chunk_count, stage: '索引已就绪' } : file
       }))
     } catch {
-      toast.error('加载文档列表失败')
+      if (request === listRequest.current) toast.error('加载文档列表失败')
     } finally {
-      setLoading(false)
+      if (request === listRequest.current) setLoading(false)
     }
   }, [])
 
@@ -88,12 +95,9 @@ export default function KnowledgeBase() {
     if (ragVersion.current !== version) {
       ragVersion.current = version
       void loadDocs()
-      if (value.status === 'failed') setUploadFiles(previous => previous.map(file => file.status === 'queued'
-        ? { ...file, status: 'fail', error: '索引构建失败，请重试' } : file))
     }
   }, [loadDocs])
 
-  useEffect(() => { setUploadDone(uploadFiles.filter(file => file.status === 'success' || file.status === 'fail').length) }, [uploadFiles])
 
   const loadEmbedding = useCallback(async () => {
     try {
@@ -159,9 +163,11 @@ export default function KnowledgeBase() {
   }, [loadDocs, loadEmbedding, loadReranker])
 
   const updateUploadFile = (data: KnowledgeSSEMessage, patch: Partial<UploadFile>) => {
+    const batchError = data.event_type === 'error' && !data.filename && !data.document_id
     setUploadFiles((prev) =>
       prev.map((uf) =>
-        uf.file.name === data.filename || uf.documentId === data.document_id
+        (batchError ? uf.status !== 'success' && uf.status !== 'fail'
+          : uf.documentId && data.document_id ? uf.documentId === data.document_id : uf.file.name === data.filename)
           ? {
               ...uf,
               documentId: data.document_id || uf.documentId,
@@ -175,10 +181,9 @@ export default function KnowledgeBase() {
   }
 
   const handleFilesSelected = (files: FileList) => {
+    if (!files.length || uploadFiles.some(file => file.status === 'pending' || file.status === 'uploading')) return
     const newFiles: UploadFile[] = Array.from(files).map((f) => ({ file: f, progress: 0, status: 'pending' }))
     setUploadFiles(newFiles)
-    setUploadTotal(newFiles.length)
-    setUploadDone(0)
 
     const formData = new FormData()
     newFiles.forEach((f) => formData.append('files', f.file))
@@ -197,10 +202,8 @@ export default function KnowledgeBase() {
             updateUploadFile(data, { status: 'uploading', chunkCount: data.chunk_count })
           } else if (data.event_type === 'completed') {
             updateUploadFile(data, { progress: 100, status: 'success', chunkCount: data.chunk_count })
-            setUploadDone((c) => c + 1)
           } else if (data.event_type === 'error') {
             updateUploadFile(data, { status: 'fail', error: data.error_message || data.message || '处理失败' })
-            setUploadDone((c) => c + 1)
           } else if (data.event_type === 'finish') {
             loadDocs()
           }
@@ -208,7 +211,7 @@ export default function KnowledgeBase() {
         onError: () => {
           setUploadFiles((prev) =>
             prev.map((uf) =>
-              uf.status === 'uploading' ? { ...uf, status: 'fail' as const } : uf
+              uf.status === 'uploading' || uf.status === 'pending' ? { ...uf, status: 'fail' as const, error: t('desk.uploadFailed') } : uf
             )
           )
         },
@@ -218,9 +221,11 @@ export default function KnowledgeBase() {
 
   const loadEmbeddingModels = async (showMessage = true) => {
     const url = (embeddingBaseUrl || DEFAULT_OLLAMA_BASE_URL).trim()
+    const request = ++embeddingRequest.current
     setLoadingEmbeddingModels(true)
     try {
       const res = await knowledgeApi.listEmbeddingOllamaModels(url)
+      if (embeddingRequest.current !== request) return
       const data = res.data
       const models = data?.models || []
       setEmbeddingModels(models)
@@ -230,9 +235,9 @@ export default function KnowledgeBase() {
         toast[data?.ok ? 'success' : 'error'](data?.ok ? `已读取 ${models.length} 个嵌入模型` : data?.error || '读取嵌入模型失败')
       }
     } catch {
-      toast.error('读取嵌入模型失败')
+      if (request === embeddingRequest.current) toast.error('读取嵌入模型失败')
     } finally {
-      setLoadingEmbeddingModels(false)
+      if (request === embeddingRequest.current) setLoadingEmbeddingModels(false)
     }
   }
 
@@ -364,9 +369,9 @@ export default function KnowledgeBase() {
   }
 
   return (
-    <div className="max-w-4xl mx-auto py-8 px-6">
-      <div className="flex items-center justify-between mb-6">
-        <h1 className="font-heading text-xl font-semibold text-[var(--color-text)]">{t('knowledge.title')}</h1>
+    <div className="page-frame knowledge-space">
+      <div className="page-top">
+        <h1 className="page-title">{t('knowledge.title')}</h1>
         {docs.length > 0 && (
           <button
             onClick={() => setShowClean(true)}
@@ -378,7 +383,12 @@ export default function KnowledgeBase() {
         )}
       </div>
 
-      <RagSettings onStatus={onRagStatus} />
+      <details className="panel mb-5 p-4">
+        <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2 text-sm font-medium">
+          <span>{t('desk.indexSettings')} ▾</span>
+          <span className="text-xs text-[var(--color-text-secondary)]">{[embedding?.model_name, ragStatus?.status].filter(Boolean).join(' · ')}</span>
+        </summary>
+        <div className="mt-4"><RagSettings onStatus={onRagStatus} /></div>
 
       <div className="mb-5 rounded-lg border border-[var(--color-border)] bg-[var(--color-card)] p-4">
         <div className="mb-3 flex items-center justify-between gap-3">
@@ -393,7 +403,7 @@ export default function KnowledgeBase() {
           </div>
           <button
             onClick={handleSwitchEmbedding}
-            disabled={switchingEmbedding || ragStatus?.status === 'building' || ragStatus?.status === 'queued'}
+            disabled={!embeddingModel || loadingEmbeddingModels || switchingEmbedding || ragStatus?.status === 'building' || ragStatus?.status === 'queued'}
             className="inline-flex items-center gap-2 px-3 py-2 text-sm rounded-md bg-[var(--color-accent)] text-white disabled:opacity-50"
           >
             <RotateCcw size={15} className={switchingEmbedding ? 'animate-spin' : ''} />
@@ -403,12 +413,19 @@ export default function KnowledgeBase() {
         <div className="grid grid-cols-1 md:grid-cols-[1.2fr_1fr_auto] gap-3">
           <input
             value={embeddingBaseUrl}
-            onChange={(e) => setEmbeddingBaseUrl(e.target.value)}
+            disabled={switchingEmbedding}
+            onChange={(e) => {
+              embeddingRequest.current++
+              setEmbeddingBaseUrl(e.target.value)
+              setLoadingEmbeddingModels(false)
+              setEmbeddingModels([])
+              setEmbeddingModel('')
+            }}
             className="w-full px-3 py-2 rounded-md border border-[var(--color-border)] bg-[var(--color-bg)] text-sm text-[var(--color-text)]"
             placeholder={DEFAULT_OLLAMA_BASE_URL}
           />
           <select
-            value={embeddingModel}
+            value={embeddingModel} disabled={switchingEmbedding || loadingEmbeddingModels}
             onChange={(e) => setEmbeddingModel(e.target.value)}
             className="w-full px-3 py-2 rounded-md border border-[var(--color-border)] bg-[var(--color-bg)] text-sm text-[var(--color-text)]"
           >
@@ -419,7 +436,7 @@ export default function KnowledgeBase() {
           </select>
           <button
             onClick={() => loadEmbeddingModels(true)}
-            disabled={loadingEmbeddingModels}
+            disabled={loadingEmbeddingModels || switchingEmbedding}
             className="inline-flex items-center justify-center gap-2 px-3 py-2 text-sm rounded-md border border-[var(--color-border)] text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-secondary)] disabled:opacity-50"
           >
             <RefreshCw size={15} className={loadingEmbeddingModels ? 'animate-spin' : ''} />
@@ -513,11 +530,12 @@ export default function KnowledgeBase() {
         <p className="mt-2 text-xs text-[var(--color-text-tertiary)]">切换重排序模型不会重建知识库索引。</p>
       </div>}
 
+      </details>
       <div
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
-        className={`relative border-2 border-dashed rounded-lg p-10 text-center transition-colors ${
+        className={`relative border border-dashed rounded-2xl bg-[var(--color-card)] p-6 sm:p-10 text-center transition-colors ${
           dragOver ? 'border-[var(--color-accent)] bg-[var(--color-accent-bg)]' : 'border-[var(--color-border)] hover:border-[var(--color-text-tertiary)]'
         }`}
       >
@@ -527,7 +545,10 @@ export default function KnowledgeBase() {
           multiple
           accept=".pdf,.txt,.md,.docx,.pptx"
           className="hidden"
-          onChange={(e) => e.target.files && handleFilesSelected(e.target.files)}
+          onChange={e => {
+            if (e.target.files) handleFilesSelected(e.target.files)
+            e.target.value = ''
+          }}
         />
         <Upload size={24} className="mx-auto mb-3 text-[var(--color-text-tertiary)]" />
         <p className="text-sm text-[var(--color-text-secondary)] mb-1">{t('knowledge.dragDrop')}</p>
@@ -561,9 +582,9 @@ export default function KnowledgeBase() {
               </div>
             </div>
           ))}
-          {uploadDone === uploadTotal && uploadDone > 0 && (
-            <p className="text-xs text-[var(--color-success)] text-center">{t('knowledge.success')}</p>
-          )}
+          <p role="status" className={'text-center text-xs ' + (failures ? 'text-[var(--color-danger)]' : processing ? 'text-[var(--color-text-secondary)]' : 'text-[var(--color-success)]')}>
+            {successes === uploadFiles.length ? t('knowledge.success') : t('desk.uploadCount', { successes, failures, processing })}
+          </p>
         </div>
       )}
 

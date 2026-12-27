@@ -93,7 +93,7 @@ def main():
         "restored": inspect("restored_fixture", "127.0.0.1", replica["port"], replica["username"], replica["password"]),
     }
     report["passed"] = all(
-        item["revision"] == "20261216_0012_workbench"
+        item["revision"] == "20261227_0013_music"
         and item["global_flags"] == [0, 0]
         and item["foreign_keys"] == 59
         and item["orphan_skill_versions"] == 0

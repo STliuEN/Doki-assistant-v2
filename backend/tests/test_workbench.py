@@ -68,7 +68,7 @@ def test_http_workbench_is_per_owner_and_protects_disabled_routes(tmp_path, monk
             async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as http:
                 api = "/api/workbench"
                 initial = (await http.get(api)).json()["data"]["config"]
-                assert initial["home"] == "chat" and not initial["disabled"]
+                assert initial["home"] == "chat" and initial["disabled"] == ["music"]
                 assert (await http.put(api, json={"user_id": OTHER})).status_code == 400
                 config = {**initial, "home": "translate", "disabled": ["notes", "knowledge"], "hidden": ["chat"]}
                 saved = await http.put(api, json=config)

@@ -37,6 +37,7 @@ export default function RealtimeTranslate() {
   const [documentInput, setDocumentInput] = useState('')
   const [documentOutput, setDocumentOutput] = useState('')
   const [documentInfo, setDocumentInfo] = useState<TranslationInfo | null>(null)
+  const [documentParameters, setDocumentParameters] = useState('')
   const [dialogueInput, setDialogueInput] = useState('')
   const [dialogueItems, setDialogueItems] = useState<DialogueItem[]>([])
   const [selectedModelId, setSelectedModelId] = useState(config.default_model_id ?? 'system-default')
@@ -45,6 +46,8 @@ export default function RealtimeTranslate() {
   const selectedModel = modelConfigs.find(item => item.id === selectedModelId)
   const unavailableModel = selectedModelId !== 'system-default' && !selectedModel
   const translationInfo = { languages: languageA + ' / ' + languageB, model: selectedModel ? modelLabel(selectedModel) : '系统默认' }
+  const parameters = JSON.stringify([languageA, languageB, selectedModelId, customInstruction.trim(), config.translation_glossary])
+  const outdated = documentStatus === 'done' && documentParameters !== parameters
   const [message, setMessage] = useState('')
   const controllers = useRef(new Map<string, AbortController>())
   const dialogueEndRef = useRef<HTMLDivElement>(null)
@@ -85,6 +88,7 @@ export default function RealtimeTranslate() {
     const controller = new AbortController()
     controllers.current.set('document', controller)
     setDocumentInfo(translationInfo)
+    setDocumentParameters(parameters)
     setDocumentStatus('running')
     setDocumentOutput('')
     try {
@@ -140,7 +144,7 @@ export default function RealtimeTranslate() {
   }
 
   const handleDialogueKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (event.nativeEvent.isComposing) return
+    if (event.nativeEvent.isComposing || event.keyCode === 229) return
     if (event.key === 'Enter' && !event.shiftKey) {
       event.preventDefault()
       handleSendDialogue()
@@ -220,7 +224,7 @@ export default function RealtimeTranslate() {
   }
 
   return (
-    <div className="h-full flex flex-col bg-[var(--color-bg)]">
+    <div className="translation-space h-full flex flex-col bg-[var(--color-bg)]">
       <div className="shrink-0 border-b border-[var(--color-border)] bg-[var(--color-card)] px-6 py-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
@@ -249,9 +253,9 @@ export default function RealtimeTranslate() {
           {message && <span role="status" className="text-sm text-[var(--color-accent)]">{message}</span>}
         </div>
 
-        <div className="mt-4 flex flex-wrap items-center gap-3">
+        <fieldset disabled={documentLoading} className="mt-4 flex min-w-0 flex-wrap items-center gap-2 disabled:opacity-70">
           <select
-            value={languageA}
+            aria-label="语言 A" value={languageA}
             onChange={(event) => setLanguageA(event.target.value)}
             className="h-9 px-3 rounded-md border border-[var(--color-border)] bg-[var(--color-bg)] text-sm text-[var(--color-text)]"
           >
@@ -267,7 +271,7 @@ export default function RealtimeTranslate() {
             <ArrowLeftRight size={16} />
           </button>
           <select
-            value={languageB}
+            aria-label="语言 B" value={languageB}
             onChange={(event) => setLanguageB(event.target.value)}
             className="h-9 px-3 rounded-md border border-[var(--color-border)] bg-[var(--color-bg)] text-sm text-[var(--color-text)]"
           >
@@ -276,9 +280,9 @@ export default function RealtimeTranslate() {
             ))}
           </select>
           <select
-            value={selectedModelId}
+            aria-label="翻译模型" value={selectedModelId}
             onChange={(event) => setSelectedModelId(event.target.value)}
-            className="h-9 min-w-64 px-3 rounded-md border border-[var(--color-border)] bg-[var(--color-bg)] text-sm text-[var(--color-text)]"
+            className="h-9 min-w-0 max-w-full px-3 rounded-md border border-[var(--color-border)] bg-[var(--color-bg)] text-sm text-[var(--color-text)]"
           >
             <option value="system-default">系统默认</option>
             {unavailableModel && <option disabled value={selectedModelId}>模型不可用，请重新选择</option>}
@@ -294,13 +298,13 @@ export default function RealtimeTranslate() {
             maxLength={2000}
             onChange={(event) => setCustomInstruction(event.target.value)}
             placeholder="额外要求，如：用鲁迅的语气"
-            className="h-9 min-w-72 flex-1 px-3 rounded-md border border-[var(--color-border)] bg-[var(--color-bg)] text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-placeholder)]"
+            className="h-9 min-w-0 basis-56 grow px-3 rounded-md border border-[var(--color-border)] bg-[var(--color-bg)] text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-placeholder)]"
           />
-        </div>
+        </fieldset>
       </div>
 
       {mode === 'document' ? (
-        <div className="flex-1 min-h-0 grid grid-cols-2">
+        <div className="translation-document flex-1 min-h-0 grid grid-cols-2">
           <section className="min-h-0 flex flex-col border-r border-[var(--color-border)]">
             <div className="h-11 shrink-0 px-5 flex items-center justify-between border-b border-[var(--color-border)] bg-[var(--color-bg-secondary)]">
               <span className="text-sm font-medium text-[var(--color-text)]">输入</span>
@@ -316,7 +320,7 @@ export default function RealtimeTranslate() {
                 setDocumentOutput('')
               }}
               placeholder={`输入 ${languageA} 或 ${languageB}，整篇翻译会保持上下文一致`}
-              className="flex-1 min-h-72 resize-none border-0 bg-[var(--color-card)] p-5 text-sm leading-7 text-[var(--color-text)] placeholder:text-[var(--color-text-placeholder)] focus:outline-none"
+              className="flex-1 min-h-0 resize-none border-0 bg-[var(--color-card)] p-5 text-sm leading-7 text-[var(--color-text)] placeholder:text-[var(--color-text-placeholder)] focus:outline-none"
             />
           </section>
 
@@ -324,9 +328,10 @@ export default function RealtimeTranslate() {
             <div className="h-11 shrink-0 px-5 flex items-center justify-between border-b border-[var(--color-border)] bg-[var(--color-bg-secondary)]">
               <span className="text-sm font-medium text-[var(--color-text)]">译文预览</span>
               {documentStatus === 'error' && <span role="alert">翻译未完成，请重试</span>}
+              {outdated && <span role="status" className="text-xs text-[var(--color-warning)]">设置有变，保存时沿用原译文信息</span>}
               {documentLoading && <Loader2 size={16} className="animate-spin text-[var(--color-accent)]" />}
             </div>
-            <div className="flex-1 min-h-72 overflow-y-auto bg-[var(--color-card)] p-5">
+            <div className="flex-1 min-h-0 overflow-y-auto bg-[var(--color-card)] p-5">
               {documentOutput ? (
                 <pre className="whitespace-pre-wrap font-sans text-sm leading-7 text-[var(--color-text)]">{documentOutput}</pre>
               ) : (

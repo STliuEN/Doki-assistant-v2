@@ -110,19 +110,56 @@ def test_required_revision_matches_the_alembic_head() -> None:
 def test_workbench_is_the_only_head_and_has_one_row_per_owner(monkeypatch):
     from alembic.script import ScriptDirectory
 
-    from app.db.schema_revision import E8_DATABASE_SCHEMA_REVISION
+    from app.db.schema_revision import E8_DATABASE_SCHEMA_REVISION, WORKBENCH_SCHEMA_REVISION
 
     directory = ScriptDirectory(str(BACKEND_ROOT / "alembic"))
     assert directory.get_heads() == [db_config.DATABASE_SCHEMA_REVISION]
     head = directory.get_revision(db_config.DATABASE_SCHEMA_REVISION)
+    assert head.down_revision == WORKBENCH_SCHEMA_REVISION
+    head = directory.get_revision(WORKBENCH_SCHEMA_REVISION)
     assert head.down_revision == E8_DATABASE_SCHEMA_REVISION
     created = {}
     monkeypatch.setattr(head.module.op, "create_table", lambda name, *cols: created.update({name: cols}))
     head.module.upgrade()
     columns = created[UserWorkbench.__tablename__]
-    assert [col.name for col in columns] == list(UserWorkbench.__table__.columns.keys()) == ["user_id", "settings"]
+    assert [col.name for col in columns] == ["user_id", "settings"]
+    assert list(UserWorkbench.__table__.columns.keys()) == ["user_id", "settings", "music_access"]
+    assert UserWorkbench.music_access.nullable
     assert columns[0].primary_key and not columns[1].nullable
     assert [(fk.target_fullname, fk.ondelete) for fk in columns[0].foreign_keys] == [("users.id", "CASCADE")]
+
+
+def test_music_upgrade_preserves_navigation_without_implicitly_granting_access(monkeypatch):
+    import sqlalchemy as sa
+    from alembic.migration import MigrationContext
+    from alembic.operations import Operations
+    from alembic.script import ScriptDirectory
+
+    from app.schemas.workbench import WorkbenchConfig
+
+    directory = ScriptDirectory(str(BACKEND_ROOT / "alembic"))
+    migration = directory.get_revision(db_config.DATABASE_SCHEMA_REVISION).module
+    table = migration.table
+    previous = WorkbenchConfig(home="translate", hidden=["notes"], disabled=["chat"]).model_dump()
+    previous["order"].remove("music")
+    previous["order"].reverse()
+    with sa.create_engine("sqlite://").begin() as db:
+        monkeypatch.setattr(migration, "op", Operations(MigrationContext.configure(db)))
+        db.execute(sa.text("CREATE TABLE user_workbenches (user_id VARCHAR(36) PRIMARY KEY, settings JSON NOT NULL)"))
+        db.execute(table.insert().values(user_id="owner", settings=previous))
+        migration.upgrade()
+        assert db.execute(sa.text("SELECT music_access FROM user_workbenches")).scalar_one() is None
+        migrated = db.execute(sa.select(table.c.settings)).scalar_one()
+        expected = {**previous, "order": previous["order"] + ["music"], "disabled": ["chat", "music"]}
+        assert migrated == expected
+        assert not WorkbenchConfig.model_validate(migrated).enabled("music")
+        migration.downgrade()
+        assert db.execute(sa.select(table.c.settings)).scalar_one() == previous
+        migration.upgrade()
+        db.execute(table.update().values(settings={**migrated, "home": "music", "disabled": ["chat"]}))
+        migration.downgrade()
+        fallback = db.execute(sa.select(table.c.settings)).scalar_one()
+        assert fallback["home"] == previous["order"][0] and fallback["disabled"] == ["chat"]
 
 
 def test_baseline_unique_constraints_match_original_models() -> None:
