@@ -65,6 +65,7 @@ from app.router.mcp_router import mcp_router
 from app.router.memory_router import memory_router
 from app.router.model_config_router import model_config_router
 from app.router.music import music_router
+from app.router.music_arrangement import arrangement_router
 from app.router.note_router import note_router
 from app.router.note_template_router import note_template_router
 from app.router.skill_router import skill_router
@@ -245,6 +246,7 @@ async def add_process_time_header(request: Request, call_next):
 # 集成API路由
 app.include_router(workbench_router)
 app.include_router(music_router)
+app.include_router(arrangement_router)
 app.include_router(prompt_router)
 app.include_router(chat_router, dependencies=[module_guard("chat")])
 app.include_router(knowledge_router, dependencies=[module_guard("knowledge")])

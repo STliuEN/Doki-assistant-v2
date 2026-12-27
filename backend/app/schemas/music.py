@@ -5,6 +5,8 @@ from typing import Annotated, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, NonNegativeInt, PositiveInt, field_validator, model_validator
 
+from app.schemas.music_arrangement import ArrangementPreset, ArrangementPreview
+
 MusicScope = Literal["project", "resources"]
 Label = Annotated[str, Field(min_length=1, max_length=80, pattern=r"^[\p{L}\p{N} _.,+#()（）·-]+$")]
 Percent = Annotated[float, Field(ge=0, le=100)]
@@ -15,9 +17,45 @@ class MusicConsent(BaseModel):
     confirmation_token: str = Field(pattern="^[0-9a-f]{64}$")
 
 
+class MusicChatSelection(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True, frozen=True)
+    model_config_id: str = Field(min_length=1, max_length=64)
+    session_id: str | None = Field(min_length=1, max_length=64)
+    revision: PositiveInt
+    purpose: Literal["analysis", "arrangement"]
+    language: Literal["zh", "en"]
+    preset: ArrangementPreset | None = None
+
+    @model_validator(mode="after")
+    def restrict_preset(self) -> Self:
+        if self.preset and self.purpose != "arrangement":
+            raise ValueError("Preset requires an arrangement")
+        return self
+
+
+class MusicChatConfirmation(MusicChatSelection):
+    token: str = Field(pattern="^[0-9a-f]{64}$")
+    confirm: Literal["send_once"]
+
+
+class MusicChatPreview(BaseModel):
+    token: str
+    expires_in: PositiveInt
+    model_name: str
+    provider: str
+    origin: str
+    prompt: str
+
+
+class MusicChatAnswer(BaseModel):
+    text: str | None = None
+    arrangement: ArrangementPreview | None = None
+
+
 class Permission(BaseModel):
     available: bool
     granted: bool
+    includes_isolated_export: bool = False
     alias: Label | None = None
     confirmation_token: str | None = None
 
@@ -114,11 +152,43 @@ class MusicProject(Snapshot):
     part_adoptions: list[Part]
     track_count: NonNegativeInt
     asset_count: NonNegativeInt
+    isolated_export_available: bool
+    arrangement_available: bool = False
 
     @model_validator(mode="after")
     def revision_order(self) -> Self:
         if self.latest_iteration and self.latest_iteration.revision > self.revision:
             raise ValueError("Invalid production revision")
+        return self
+
+
+class IsolatedExport(Summary):
+    """Only the aggregate result of the isolated MIDI comparison is public."""
+
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    project_revision: PositiveInt
+    iteration_revision: PositiveInt
+    tracks: PositiveInt
+    nominal_notes: PositiveInt
+    actual_notes: NonNegativeInt
+    exact_tracks: NonNegativeInt
+    export_ppq: PositiveInt
+    scope: Literal["isolated_midi"]
+    cubase_applied: Literal[False]
+
+    @field_validator("cubase_applied", mode="before")
+    @classmethod
+    def require_isolation(cls, value):
+        if value is not False:
+            raise ValueError("Invalid isolation state")
+        return value
+
+    @model_validator(mode="after")
+    def consistent(self) -> Self:
+        matches = self.exact_tracks == self.tracks and self.actual_notes == self.nominal_notes
+        if self.exact_tracks > self.tracks or self.ok != matches or self.iteration_revision > self.project_revision:
+            raise ValueError("Inconsistent isolated export")
         return self
 
 

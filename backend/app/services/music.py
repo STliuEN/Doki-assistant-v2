@@ -36,7 +36,8 @@ def _permission(row, owner, scope):
     token = _token(owner, scope, binding, row.music_access)
     granted = row.music_access.get(scope, {}).get("approval") == token
     return Permission(
-        available=True, granted=granted, alias=binding.alias, confirmation_token=None if granted else token,
+        available=True, granted=granted, alias=binding.alias, includes_isolated_export=bool(binding.lab_id),
+        confirmation_token=None if granted else token,
     ), binding
 
 
@@ -80,20 +81,22 @@ async def set_access(owner: str, scope: MusicScope, confirmation_token: str | No
     raise HTTPException(403, "Music confirmation expired")
 
 
-async def snapshot(owner: str, scope: MusicScope, claims: dict):
+async def snapshot(owner: str, scope: MusicScope, claims: dict, *, verify_export: bool = False):
+    action = "verify_export" if verify_export else "read"
     async with AsyncSessionLocal.begin() as db:
         row = await _lock(db, owner)
         permission, binding = _permission(row, owner, scope)
-        if permission.granted:
+        permitted = permission.granted and (not verify_export or (scope == "project" and binding.lab_id is not None))
+        if permitted:
             approval = row.music_access[scope]["approval"]
         else:
-            _audit(db, owner, scope, "read", "denied")
-    if not permission.granted:
+            _audit(db, owner, scope, action, "denied")
+    if not permitted:
         raise HTTPException(403, "Music permission required")
 
     # No SQL transaction while Hub runs. Re-open after I/O to see a concurrent revoke, even after re-grant.
     try:
-        data = await music_hub.read(binding, scope)
+        data = await music_hub.read(binding, scope, verify_export=verify_export)
     except music_hub.HubUnavailable:
         data = None
     async with AsyncSessionLocal.begin() as db:
@@ -103,12 +106,19 @@ async def snapshot(owner: str, scope: MusicScope, claims: dict):
             raise HTTPException(403, "Music access denied")
         current, _ = _permission(row, owner, scope)
         if not current.granted or row.music_access[scope]["approval"] != approval:
-            _audit(db, owner, scope, "read", "revoked")
+            _audit(db, owner, scope, action, "revoked")
             failure = HTTPException(403, "Music permission changed")
         elif data is None:
-            _audit(db, owner, scope, "read", "unavailable")
+            _audit(db, owner, scope, action, "unavailable")
             failure = HTTPException(502, "Music snapshot unavailable")
         else:
-            _audit(db, owner, scope, "read", "ok")
+            _audit(db, owner, scope, action, "ok")
+            if scope == "project" and not verify_export and data.isolated_export_available:
+                from app.services.music_arrangement import available
+
+                config = WorkbenchConfig.model_validate(row.settings)
+                data = data.model_copy(update={
+                    "arrangement_available": config.enabled("chat") and config.confirmation == "confirm" and available(binding),
+                })
             return data
     raise failure

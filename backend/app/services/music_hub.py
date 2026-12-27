@@ -1,11 +1,12 @@
-"""Local-only Song Studio Hub reader. No user-selected commands or general MCP registry."""
+"""Bound local Song Studio Hub calls. No user-selected commands or general MCP registry."""
 
 import asyncio
 import json
 import os
 import re
 import subprocess
-from contextlib import suppress
+from collections.abc import Awaitable, Callable
+from contextlib import asynccontextmanager, suppress
 from dataclasses import dataclass
 from hashlib import file_digest
 from pathlib import Path
@@ -13,7 +14,8 @@ from threading import BoundedSemaphore
 
 from pydantic import TypeAdapter, ValidationError
 
-from app.schemas.music import Label, MusicProject, MusicResources, MusicScope, Part
+from app.schemas.music import IsolatedExport, Label, MusicProject, MusicResources, MusicScope, Part
+from app.schemas.music_arrangement import ArrangementDraft, HubArrangement
 
 FILES = ("project.json", "song_grid.json", "score_ir.json", "ampero_patch_map.json", "live.json")
 MAX_RESPONSE = 4 * 1024 * 1024
@@ -32,6 +34,7 @@ class Binding:
     slug: str = ""
     project_id: str = ""
     alias: str | None = None
+    lab_id: str | None = None
 
     @property
     def python(self):
@@ -54,7 +57,8 @@ def binding_for(owner: str, scope: MusicScope) -> Binding | None:
         if not re.fullmatch(r"[\w-]{1,100}", slug) or Path(slug).is_reserved() or not project_id.strip():
             return None
         alias = _label.validate_python(os.getenv("DOKI_MUSIC_ALIAS", slug))
-        return Binding(root, slug, project_id, alias)
+        lab = os.getenv("DOKI_MUSIC_LAB_ID", "")
+        return Binding(root, slug, project_id, alias, lab if slug == project_id and re.fullmatch("[a-f0-9]{8}", lab) else None)
     except (ValueError, OSError, RuntimeError):
         return None
 
@@ -123,9 +127,13 @@ def _project(data, binding: Binding):
     grid = data.get("grid_summary")
     if grid:
         grid = {**grid, "sections": [{**s, "name": _display(s["name"])} for s in grid.get("sections", [])]}
+    latest = data.get("latest_iteration")
+    eligible = bool(binding.lab_id and binding.project_id == binding.slug and data.get("workflow") == "original"
+                    and latest and latest.get("cubase_validated") is True)
     return MusicProject(
+        isolated_export_available=eligible,
         alias=binding.alias, revision=data["revision"], workflow=data.get("workflow"),
-        latest_iteration=data.get("latest_iteration"), audio_spec=data.get("audio_spec"),
+        latest_iteration=latest, audio_spec=data.get("audio_spec"),
         grid_summary=grid, part_adoptions=parts,
         track_count=len(_items(data, "tracks")), asset_count=len(_items(data, "assets")),
     )
@@ -145,19 +153,33 @@ async def _rpc(proc, method, params, request_id=None):
     return reply["result"]
 
 
-async def _stdio(binding: Binding, scope: MusicScope):
-    if scope == "project":
-        call = {"name": "hub_inspect_project", "arguments": {"song_slug": binding.slug}}
-    elif scope == "resources":
-        call = {"name": "hub_resource_status", "arguments": {}}
-    else:
+async def _call(proc, call, request_id):
+    result = await _rpc(proc, "tools/call", call, request_id)
+    if result["isError"] is not False:
         raise HubUnavailable
+    content, = result["content"]
+    if content["type"] != "text":
+        raise HubUnavailable
+    return json.loads(content["text"])
+
+
+def _checked_export(data, project: MusicProject):
+    export = IsolatedExport.model_validate(data)
+    latest = project.latest_iteration
+    if (not project.isolated_export_available or not latest or export.project_revision != project.revision
+            or export.iteration_revision != latest.revision or export.tracks != latest.tracks or export.nominal_notes != latest.notes):
+        raise HubUnavailable
+    return export
+
+
+@asynccontextmanager
+async def _session(binding: Binding, scope: MusicScope, timeout: float):
     env = {k: os.environ[k] for k in ("SystemRoot", "WINDIR", "TEMP", "TMP", "USERPROFILE", "HOME") if k in os.environ}
     # On Windows nvidia-smi uses ProgramFiles to locate its driver library.
     if scope == "resources" and "ProgramFiles" in os.environ:
         env["ProgramFiles"] = os.environ["ProgramFiles"]
     env.update(PYTHONUTF8="1", PYTHONNOUSERSITE="1", SONG_STUDIO_HUB_ROOT=str(binding.root))
-    async with asyncio.timeout(TIMEOUT):
+    async with asyncio.timeout(timeout):
         proc = await asyncio.create_subprocess_exec(
             str(binding.python), "-B", "-m", "song_studio_hub.mcp_server",
             cwd=binding.root, env=env, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
@@ -170,16 +192,10 @@ async def _stdio(binding: Binding, scope: MusicScope):
             if hello["serverInfo"]["name"] != "song-studio-hub" or hello["protocolVersion"] != "2024-11-05":
                 raise HubUnavailable
             await _rpc(proc, "notifications/initialized", {})
-            result = await _rpc(proc, "tools/call", call, 2)
-            if result["isError"] is not False:
-                raise HubUnavailable
-            content, = result["content"]
-            if content["type"] != "text":
-                raise HubUnavailable
+            yield proc
             proc.stdin.close()
             if await proc.stdout.read(1) or await proc.wait() != 0:
                 raise HubUnavailable
-            return json.loads(content["text"])
         finally:
             if proc.returncode is None:
                 proc.stdin.close()
@@ -199,24 +215,92 @@ async def _stdio(binding: Binding, scope: MusicScope):
                         await proc.wait()
 
 
-def _read(binding: Binding, scope: MusicScope):
+async def _stdio(binding: Binding, scope: MusicScope, verify_export: bool):
+    if verify_export and (scope != "project" or not re.fullmatch("[a-f0-9]{8}", binding.lab_id or "")):
+        raise HubUnavailable
+    if scope == "project":
+        call = {"name": "hub_inspect_project", "arguments": {"song_slug": binding.slug}}
+    elif scope == "resources":
+        call = {"name": "hub_resource_status", "arguments": {}}
+    else:
+        raise HubUnavailable
+    async with _session(binding, scope, TIMEOUT) as proc:
+        data = await _call(proc, call, 2)
+        if not verify_export:
+            return data
+        project = _project(data, binding)
+        if not project.isolated_export_available:
+            raise HubUnavailable
+        export = await _call(proc, {
+            "name": "hub_verify_cubase_export",
+            "arguments": {"song_slug": binding.slug, "lab_id": binding.lab_id},
+        }, 3)
+        return _checked_export(export, project)
+
+
+def _bounded_call(binding: Binding, scope: MusicScope, operation):
     if not _slots.acquire(blocking=False):
         raise HubUnavailable
     try:
         before = _fingerprints(binding, scope)
         loop_factory = asyncio.ProactorEventLoop if os.name == "nt" else None
-        data = asyncio.run(_stdio(binding, scope), loop_factory=loop_factory)
+        data = asyncio.run(operation(), loop_factory=loop_factory)
         if before != _fingerprints(binding, scope):
             raise HubUnavailable
-        if scope == "project":
-            return _project(data, binding)
-        return MusicResources(**{k: data[k] for k in MusicResources.model_fields if k != "captured_at"})
+        return data
     except Exception:
         raise HubUnavailable from None
     finally:
         _slots.release()
 
 
-async def read(binding: Binding, scope: MusicScope):
+def _read(binding: Binding, scope: MusicScope, verify_export: bool = False):
+    data = _bounded_call(binding, scope, lambda: _stdio(binding, scope, verify_export))
+    try:
+        if verify_export:
+            return data
+        if scope == "project":
+            return _project(data, binding)
+        return MusicResources(**{k: data[k] for k in MusicResources.model_fields if k != "captured_at"})
+    except Exception:
+        raise HubUnavailable from None
+
+
+async def read(binding: Binding, scope: MusicScope, *, verify_export: bool = False):
     # Keep file hashing and the Windows subprocess event loop off the API loop.
-    return await asyncio.to_thread(_read, binding, scope)
+    return await asyncio.to_thread(_read, binding, scope, verify_export)
+
+
+async def arrange(
+    binding: Binding, project: MusicProject, draft: ArrangementDraft, *,
+    before_dispatch: Callable[[], Awaitable[None]], confirmation: str | None = None,
+) -> HubArrangement:
+    """Pin a fixed operation to the current original project and its isolated copy."""
+    execute = confirmation is not None
+    if (not re.fullmatch("[a-f0-9]{8}", binding.lab_id or "") or binding.project_id != binding.slug
+            or not project.isolated_export_available or not project.latest_iteration
+            or (execute and not re.fullmatch("[a-f0-9]{64}", confirmation))):
+        raise HubUnavailable
+
+    api_loop = asyncio.get_running_loop()
+
+    async def operation():
+        async with _session(binding, "project", 120 if execute else 20) as proc:
+            data = await _call(proc, {"name": "hub_inspect_project", "arguments": {"song_slug": binding.slug}}, 2)
+            current = _project(data, binding)
+            if (not current.isolated_export_available or current.revision != project.revision
+                    or current.latest_iteration != project.latest_iteration):
+                raise HubUnavailable
+            args = {
+                "song_slug": binding.slug, "project_id": binding.project_id, "lab_id": binding.lab_id,
+                "expected_revision": project.revision, "iteration_revision": project.latest_iteration.revision,
+                "draft": draft.model_dump(),
+            }
+            if execute:
+                args["confirmation"] = confirmation
+            name = "hub_arrangement_execute" if execute else "hub_arrangement_preview"
+            # Recheck after subprocess startup and inspection, on the API's DB event loop.
+            await asyncio.wrap_future(asyncio.run_coroutine_threadsafe(before_dispatch(), api_loop))
+            return HubArrangement.model_validate(await _call(proc, {"name": name, "arguments": args}, 3))
+
+    return await asyncio.to_thread(_bounded_call, binding, "project", operation)

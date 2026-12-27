@@ -205,6 +205,25 @@
       "project": "GET /api/music/project",
       "resources": "GET /api/music/resources"
     },
+    "isolated_export": {"method": "GET", "path": "/api/music/project/isolated-export", "scope": "project", "parameters": []},
+    "chat": {
+      "preview": "POST /api/music/chat/preview",
+      "confirm": "POST /api/music/chat/confirm",
+      "scope": "project",
+      "selection": ["model_config_id", "session_id", "revision", "purpose", "language"],
+      "optional_arrangement_selection": ["preset"],
+      "purposes": ["analysis", "arrangement"],
+      "confirmation": "send_once",
+      "expires_in_seconds": 120,
+      "store_history": false,
+      "tools": []
+    },
+    "arrangement": {
+      "execute": "POST /api/music/arrangement/execute",
+      "parameters": ["preview_id", "confirm"],
+      "confirmation": "create_isolated_arrangement",
+      "scope": "isolated_arrangement"
+    },
     "default_grants": [],
     "disable_revokes": true
   },

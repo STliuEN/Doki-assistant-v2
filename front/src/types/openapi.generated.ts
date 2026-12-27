@@ -1127,11 +1127,65 @@ export interface paths {
       }
     }
   }
+  "/api/music/arrangement/execute": {
+    post: {
+      requestBody: {
+        "application/json": components['schemas']["ArrangementExecution"]
+      }
+      responses: {
+        "200": {
+          "application/json": components['schemas']["ApiResponse_ArrangementResult_"]
+        }
+        "422": {
+          "application/json": components['schemas']["HTTPValidationError"]
+        }
+      }
+    }
+  }
+  "/api/music/chat/confirm": {
+    post: {
+      requestBody: {
+        "application/json": components['schemas']["MusicChatConfirmation"]
+      }
+      responses: {
+        "200": {
+          "application/json": components['schemas']["ApiResponse_MusicChatAnswer_"]
+        }
+        "422": {
+          "application/json": components['schemas']["HTTPValidationError"]
+        }
+      }
+    }
+  }
+  "/api/music/chat/preview": {
+    post: {
+      requestBody: {
+        "application/json": components['schemas']["MusicChatSelection"]
+      }
+      responses: {
+        "200": {
+          "application/json": components['schemas']["ApiResponse_MusicChatPreview_"]
+        }
+        "422": {
+          "application/json": components['schemas']["HTTPValidationError"]
+        }
+      }
+    }
+  }
   "/api/music/project": {
     get: {
       responses: {
         "200": {
           "application/json": components['schemas']["ApiResponse_MusicProject_"]
+        }
+      }
+    }
+  }
+  "/api/music/project/isolated-export": {
+    get: {
+      responses: {
+        "200": {
+          "application/json": components['schemas']["ApiResponse_IsolatedExport_"]
         }
       }
     }
@@ -2356,6 +2410,12 @@ export interface components {
       data?: unknown
       message?: string
     }
+    ApiResponse_ArrangementResult_: {
+      code?: number | string
+      correlation_id?: string | null
+      data?: components['schemas']["ArrangementResult"] | null
+      message?: string
+    }
     ApiResponse_DeleteMessageResponse_: {
       code?: number | string
       correlation_id?: string | null
@@ -2366,6 +2426,12 @@ export interface components {
       code?: number | string
       correlation_id?: string | null
       data?: components['schemas']["DocumentChunksResponse"] | null
+      message?: string
+    }
+    ApiResponse_IsolatedExport_: {
+      code?: number | string
+      correlation_id?: string | null
+      data?: components['schemas']["IsolatedExport"] | null
       message?: string
     }
     ApiResponse_KnowledgeDocumentDetail_: {
@@ -2396,6 +2462,18 @@ export interface components {
       code?: number | string
       correlation_id?: string | null
       data?: components['schemas']["MusicAccess"] | null
+      message?: string
+    }
+    ApiResponse_MusicChatAnswer_: {
+      code?: number | string
+      correlation_id?: string | null
+      data?: components['schemas']["MusicChatAnswer"] | null
+      message?: string
+    }
+    ApiResponse_MusicChatPreview_: {
+      code?: number | string
+      correlation_id?: string | null
+      data?: components['schemas']["MusicChatPreview"] | null
       message?: string
     }
     ApiResponse_MusicProject_: {
@@ -2505,6 +2583,49 @@ export interface components {
       correlation_id?: string | null
       data?: unknown | null
       message?: string
+    }
+    ArrangementDraft: {
+      amount: number
+      end_bar: number
+      operation: "velocity" | "transpose" | "echo" | "pulse"
+      start_bar: number
+      track: number
+    }
+    ArrangementExecution: {
+      confirm: "create_isolated_arrangement"
+      preview_id: string
+    }
+    ArrangementPreset: {
+      end_bar: number
+      operation: "velocity" | "transpose" | "echo" | "pulse"
+      start_bar: number
+      track: number
+    }
+    ArrangementPreview: {
+      added_notes: number
+      changed_notes: number
+      cubase_applied: false
+      draft: components['schemas']["ArrangementDraft"]
+      expires_at: string
+      iteration_revision: number
+      preview_id: string
+      project_revision: number
+      scope: "isolated_arrangement"
+      total_notes: number
+      tracks: number
+    }
+    ArrangementResult: {
+      added_notes: number
+      audited: true
+      changed_notes: number
+      cubase_applied: false
+      draft: components['schemas']["ArrangementDraft"]
+      iteration_revision: number
+      project_revision: number
+      run_id: string
+      scope: "isolated_arrangement"
+      total_notes: number
+      tracks: number
     }
     AssistRequest: {
       action?: string
@@ -2644,6 +2765,18 @@ export interface components {
     IndexUpdate: {
       config: components['schemas']["IndexConfig"]
       expected_revision?: number | null
+    }
+    IsolatedExport: {
+      actual_notes: number
+      cubase_applied: false
+      exact_tracks: number
+      export_ppq: number
+      iteration_revision: number
+      nominal_notes: number
+      ok: boolean
+      project_revision: number
+      scope: "isolated_midi"
+      tracks: number
     }
     Iteration: {
       clipped_samples: number
@@ -2797,15 +2930,47 @@ export interface components {
       project: components['schemas']["Permission"]
       resources: components['schemas']["Permission"]
     }
+    MusicChatAnswer: {
+      arrangement?: components['schemas']["ArrangementPreview"] | null
+      text?: string | null
+    }
+    MusicChatConfirmation: {
+      confirm: "send_once"
+      language: "zh" | "en"
+      model_config_id: string
+      preset?: components['schemas']["ArrangementPreset"] | null
+      purpose: "analysis" | "arrangement"
+      revision: number
+      session_id: string | null
+      token: string
+    }
+    MusicChatPreview: {
+      expires_in: number
+      model_name: string
+      origin: string
+      prompt: string
+      provider: string
+      token: string
+    }
+    MusicChatSelection: {
+      language: "zh" | "en"
+      model_config_id: string
+      preset?: components['schemas']["ArrangementPreset"] | null
+      purpose: "analysis" | "arrangement"
+      revision: number
+      session_id: string | null
+    }
     MusicConsent: {
       confirmation_token: string
     }
     MusicProject: {
       alias: string
+      arrangement_available?: boolean
       asset_count: number
       audio_spec?: components['schemas']["AudioSpec"] | null
       captured_at?: string
       grid_summary?: components['schemas']["Grid"] | null
+      isolated_export_available: boolean
       latest_iteration?: components['schemas']["Iteration"] | null
       part_adoptions: components['schemas']["Part"][]
       revision: number
@@ -2885,6 +3050,7 @@ export interface components {
       available: boolean
       confirmation_token?: string | null
       granted: boolean
+      includes_isolated_export?: boolean
     }
     ProfilePayload: {
       avatar?: string | null

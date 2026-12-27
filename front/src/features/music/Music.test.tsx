@@ -7,7 +7,7 @@ import { WorkbenchProvider } from '../workbench/WorkbenchProvider'
 import MusicAccessPanel from './MusicAccessPanel'
 
 const api = vi.hoisted(() => ({
-  get: vi.fn(), access: vi.fn(), project: vi.fn(), resources: vi.fn(), grant: vi.fn(), revoke: vi.fn(),
+  get: vi.fn(), access: vi.fn(), project: vi.fn(), verifyExport: vi.fn(), resources: vi.fn(), grant: vi.fn(), revoke: vi.fn(),
 }))
 vi.mock('../../api/workbench', () => ({ workbenchApi: api }))
 vi.mock('../../api/music', async importOriginal => ({
@@ -73,6 +73,7 @@ it('requires separate consent and a manual read, filters locally, clears on revo
   await click('待复核 1')
   expect(screen.queryByText(/Bass/)).toBeNull()
   expect(screen.getByText(/Guitar/)).toBeTruthy()
+  expect(screen.queryByText('隔离副本验证')).toBeNull()
   expect(api.project).toHaveBeenCalledTimes(1)
   expect(api.resources).not.toHaveBeenCalled()
   await click('撤销授权 · 工程进度')
@@ -123,6 +124,50 @@ it('reads resources independently and distinguishes unavailable from zero', asyn
   expect(screen.getByText('未获取显卡数据')).toBeTruthy()
   expect(screen.getByText('未知')).toBeTruthy()
   expect(api.project).not.toHaveBeenCalled()
+})
+
+const verified = {
+  ok: true, project_revision: 11, iteration_revision: 5, tracks: 2, exact_tracks: 2, nominal_notes: 30,
+  actual_notes: 30, export_ppq: 960, scope: 'isolated_midi', cubase_applied: false,
+}
+
+it('verifies only on click and distinguishes mismatches, stale revisions and production state', async () => {
+  api.access.mockResolvedValue(granted)
+  api.project.mockResolvedValue({ ...project, isolated_export_available: true })
+  api.verifyExport.mockResolvedValueOnce(verified)
+    .mockResolvedValueOnce({ ...verified, ok: false, exact_tracks: 1 })
+    .mockResolvedValueOnce({ ...verified, iteration_revision: 6 })
+  render(<Page />)
+  await click('读取 · 工程进度')
+  await screen.findByText('仅隔离副本 · 生产工程未应用')
+  expect(api.verifyExport).not.toHaveBeenCalled()
+  await click('隔离副本验证')
+  await screen.findByText('隔离副本 MIDI 一致')
+  expect(screen.getByText('完全一致的轨道 2 / 2')).toBeTruthy()
+  expect(screen.getByText('960 PPQ')).toBeTruthy()
+  expect(api.verifyExport).toHaveBeenCalledWith(expect.any(AbortSignal))
+  await click('隔离副本验证')
+  await screen.findByText('隔离副本 MIDI 有差异')
+  expect(screen.queryByText('隔离副本 MIDI 一致')).toBeNull()
+  await click('隔离副本验证')
+  await screen.findByRole('alert')
+  expect(screen.queryByText('960 PPQ')).toBeNull()
+  expect(screen.getByText('仅隔离副本 · 生产工程未应用')).toBeTruthy()
+})
+
+it('discards an in-flight isolated result after project revocation', async () => {
+  api.access.mockResolvedValue(granted)
+  api.project.mockResolvedValue({ ...project, isolated_export_available: true })
+  let finish!: (value: typeof verified) => void
+  api.verifyExport.mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+  render(<Page />)
+  await click('读取 · 工程进度')
+  await click('隔离副本验证')
+  await click('撤销授权 · 工程进度')
+  expect(api.verifyExport.mock.calls[0][0].aborted).toBe(true)
+  await act(async () => finish(verified))
+  expect(screen.queryByText('隔离副本 MIDI 一致')).toBeNull()
+  expect(screen.queryByText('仅隔离副本 · 生产工程未应用')).toBeNull()
 })
 
 it('keeps settings free of snapshots and does not connect while disabled', async () => {

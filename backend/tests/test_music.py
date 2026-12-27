@@ -24,6 +24,9 @@ from app.utils import auth_utils
 from tests.test_e4_business_authority import OTHER, OWNER, database
 
 BASE = "/api/music"
+EXPORT = BASE + "/project/isolated-export"
+EXACT = dict(ok=True, project_revision=11, iteration_revision=5, tracks=2, nominal_notes=10, actual_notes=10,
+             exact_tracks=2, export_ppq=960, scope="isolated_midi", cubase_applied=False)
 ACCESS = BASE + "/access"
 TAKE = dict(
     revision=5, start_bar=1, end_bar=8, notes=10, tracks=2, trimmed_notes=1, vocal_render="skipped",
@@ -68,6 +71,31 @@ def test_reject_inconsistent_iteration(tmp_path, change):
         hub._project({**PROJECT, "latest_iteration": take}, hub.Binding(tmp_path, "song", "bound", "Demo"))
 
 
+@pytest.mark.parametrize("update", [
+    {"project_revision": 10}, {"iteration_revision": 4}, {"tracks": 3, "exact_tracks": 3},
+    {"nominal_notes": 11, "actual_notes": 11}, {"actual_notes": 11}, {"actual_notes": -1, "ok": False},
+    {"exact_tracks": 3, "ok": False}, {"ok": False}, {"ok": 1}, {"scope": "production"},
+    {"cubase_applied": 0}, {"cubase_applied": True}, {"export_ppq": 0}, {"export_ppq": True}, {"path": "secret"},
+])
+def test_reject_untrusted_or_stale_isolated_result(tmp_path, update):
+    binding = hub.Binding(tmp_path, "bound", "bound", "Demo", "abcdef12")
+    project = hub._project(PROJECT, binding)
+    with pytest.raises((ValidationError, hub.HubUnavailable)):
+        hub._checked_export({**EXACT, **update}, project)
+
+
+def test_isolated_result_requires_validated_production_and_preserves_differences(tmp_path):
+    binding = hub.Binding(tmp_path, "bound", "bound", "Demo", "abcdef12")
+    for changes in ({"workflow": "transcription"}, {"latest_iteration": None}, {"latest_iteration": {**TAKE, "cubase_validated": False}}):
+        assert not hub._project({**PROJECT, **changes}, binding).isolated_export_available
+    assert not hub._project(PROJECT, replace(binding, lab_id=None)).isolated_export_available
+    assert not hub._project(PROJECT, replace(binding, slug="other")).isolated_export_available
+    project = hub._project(PROJECT, binding)
+    assert project.isolated_export_available
+    for counts in ({"exact_tracks": 1}, {"actual_notes": 0, "exact_tracks": 0}):
+        assert hub._checked_export({**EXACT, **counts, "ok": False}, project).ok is False
+
+
 def test_fixed_stdio_protocol_and_limits(tmp_path, monkeypatch):
     monkeypatch.setattr(hub.Binding, "python", property(lambda self: Path(sys.executable)))
     monkeypatch.setenv("MYSQL_PASSWORD", "secret")
@@ -107,6 +135,23 @@ assert sys.stdin.read() == ''
     assert not resources.effective.jobs and resources.gpu is None
     assert resources.cubase[0].model_dump() == {"protected": None}
     assert "secret" not in resources.model_dump_json()
+    isolated = replace(binding, project_id="song", lab_id="abcdef12")
+    check = """
+export = json.loads(input())
+assert export['id'] == 3 and export['method'] == 'tools/call'
+assert export['params'] == dict(name='hub_verify_cubase_export', arguments=dict(song_slug='song', lab_id='abcdef12'))
+send(dict(isError=False, content=[dict(type='text', text=json.dumps(%r))]), 3)
+assert sys.stdin.read() == ''
+""" % EXACT
+    script2 = script.replace("'project_id': 'bound'", "'project_id': 'song'").replace("assert sys.stdin.read() == ''", check)
+    server.write_text(script2, encoding="utf8")
+    assert hub._read(isolated, "project", True).model_dump() == EXACT
+    for invalid in (None, "../other", "ABCDEF12", "a" * 9):
+        with pytest.raises(hub.HubUnavailable):
+            hub._read(replace(isolated, lab_id=invalid), "project", True)
+    server.write_text(script2.replace("'project_revision': 11", "'project_revision': 12"), encoding="utf8")
+    with pytest.raises(hub.HubUnavailable):
+        hub._read(isolated, "project", True)
     for broken in (
         script.replace("isError=False", "isError=True"),
         script.replace("result=result", "error='secret'"),
@@ -163,7 +208,12 @@ def test_authenticated_access_lifecycle_and_inflight_revocation(tmp_path, monkey
             monkeypatch.setattr(auth_utils, "AsyncSessionLocal", factory)
             auth = await _sessions(factory)
             binding = hub.Binding(tmp_path, "song", "bound", "Demo")
-            monkeypatch.setattr(hub, "binding_for", lambda owner, scope: binding if owner == OWNER else None)
+            def configured(owner, scope):
+                if owner != OWNER:
+                    return None
+                return binding if scope == "project" else hub.Binding(tmp_path)
+
+            monkeypatch.setattr(hub, "binding_for", configured)
             call = AsyncMock(return_value=hub._project(PROJECT, binding))
             monkeypatch.setattr(hub, "read", call)
 
@@ -190,17 +240,31 @@ def test_authenticated_access_lifecycle_and_inflight_revocation(tmp_path, monkey
                 assert (await http.put(ACCESS + "/project", json=original)).status_code == 403
                 assert (await http.get(BASE + "/resources")).status_code == 403
                 assert (await http.get(BASE + "/project", headers=auth[OTHER][1])).status_code == 403
+                assert (await http.get(EXPORT)).status_code == 403
                 call.assert_not_called()
                 result = await http.get(BASE + "/project")
                 assert result.status_code == 200 and "secret" not in result.text and "bound" not in result.text
                 assert (await http.put(ACCESS + "/resources", json=await consent("resources"))).status_code == 200
 
-                async def revoke_and_regrant(*_):
+                binding = hub.Binding(tmp_path, "bound", "bound", "Demo", "abcdef12")
+                assert (await http.get(EXPORT)).status_code == 403
+                assert (await http.put(ACCESS + "/project", json=await consent())).status_code == 200
+                assert (await http.get(EXPORT + "?lab_id=12345678")).status_code == 400
+                assert (await http.request("GET", EXPORT, json={"song_slug": "other"})).status_code == 400
+                assert (await http.get(EXPORT, headers=auth[OTHER][1])).status_code == 403
+                call.return_value = hub.IsolatedExport.model_validate(EXACT)
+                verified = await http.get(EXPORT)
+                assert verified.status_code == 200 and verified.json()["data"] == EXACT
+                assert binding.lab_id not in verified.text
+                call.assert_awaited_with(binding, "project", verify_export=True)
+
+                async def revoke_and_regrant(*_, **kwargs):
                     await http.delete(ACCESS + "/project")
                     assert (await http.put(ACCESS + "/project", json=await consent())).status_code == 200
                     return hub._project(PROJECT, binding)
 
                 call.side_effect = revoke_and_regrant
+                assert (await http.get(EXPORT)).status_code == 403
                 assert (await http.get(BASE + "/project")).status_code == 403
                 assert (await http.get(ACCESS)).json()["data"]["resources"]["granted"]
                 call.side_effect = hub.HubUnavailable("secret")
@@ -217,7 +281,7 @@ def test_authenticated_access_lifecycle_and_inflight_revocation(tmp_path, monkey
                 assert (await http.get(BASE + "/project")).status_code == 403
                 assert (await http.put(ACCESS + "/project", json=await consent())).status_code == 200
 
-                async def logout(*_):
+                async def logout(*_, **kwargs):
                     async with factory.begin() as db:
                         (await db.get(AuthSession, auth[OWNER][0])).status = "revoked"
                     return call.return_value

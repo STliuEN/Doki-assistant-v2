@@ -5,8 +5,8 @@ import { invalidateMusic, musicApi, musicChannel, type MusicAccess, type MusicSc
 import { enabled, useWorkbench } from '../workbench/context'
 import { ProjectView, ResourcesView } from './Snapshots'
 
-const card = 'min-w-0 rounded-xl border border-[var(--color-border)] bg-[var(--color-card)] p-5'
-const action = 'inline-flex items-center justify-center gap-2 rounded-md bg-[var(--color-accent-bg)] px-3 py-2 text-sm font-medium text-[var(--color-accent)] hover:brightness-95 disabled:opacity-50'
+const card = 'panel min-w-0 p-4 sm:p-6'
+const action = 'primary-action mt-2 disabled:opacity-50'
 const muted = 'text-xs leading-5 text-[var(--color-text-secondary)]'
 
 export default function MusicAccessPanel({ settings = false }: { settings?: boolean }) {
@@ -56,7 +56,8 @@ export default function MusicAccessPanel({ settings = false }: { settings?: bool
 function Permissions({ settings, retry, notify }: { settings: boolean; retry: () => void; notify: () => void }) {
   const { t } = useTranslation()
   const [access, setAccess] = useState<MusicAccess>()
-  const [busy, setBusy] = useState(false)
+  const [busy, setBusy] = useState<MusicScope>()
+  const [issue, setIssue] = useState<MusicScope>()
   const [failed, setFailed] = useState(false)
 
   useEffect(() => {
@@ -72,7 +73,8 @@ function Permissions({ settings, retry, notify }: { settings: boolean; retry: ()
   async function change(scope: MusicScope) {
     if (busy || !access) return
     const permission = access[scope]
-    setBusy(true)
+    setBusy(scope)
+    setIssue(undefined)
     // Immediately unmount the preview on revoke, even if the network later fails.
     if (permission.granted) {
       setAccess({ ...access, [scope]: { ...permission, granted: false } })
@@ -82,37 +84,41 @@ function Permissions({ settings, retry, notify }: { settings: boolean; retry: ()
       if (permission.granted) setAccess(await musicApi.revoke(scope))
       else if (permission.confirmation_token) setAccess(await musicApi.grant(scope, permission.confirmation_token))
     } catch {
-      setFailed(true)
+      setIssue(scope)
     } finally {
       notify()
-      setBusy(false)
+      setBusy(undefined)
     }
   }
 
   if (failed) return <div role="alert">{t('music.error')} <button className={action} onClick={retry}>{t('music.retry')}</button></div>
   if (!access) return <p role="status">{t('workbench.loading')}</p>
   return (
-    <div className={settings ? 'divide-y divide-[var(--color-border)]' : 'grid items-start gap-5 xl:grid-cols-[minmax(0,2fr)_minmax(300px,1fr)]'}>
+    <div className={settings ? 'divide-y divide-[var(--color-border)]' : 'studio-grid'}>
       {(['project', 'resources'] as const).map(scope => {
         const { granted, available, alias, confirmation_token } = access[scope]
         const Icon = scope === 'project' ? AudioLines : Cpu
         const title = t('music.' + scope)
         const button = t(granted ? 'music.revoke' : 'music.grant')
         return (
-          <section key={scope} className={settings ? 'py-4' : card}>
+          <section key={scope} className={settings ? 'py-4' : card + ' studio-' + scope}>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="flex items-center gap-2 break-words font-semibold">
                 <Icon className="shrink-0 text-[var(--color-accent)]" size={17} />
                 {granted && !settings && alias ? <span className="break-all">{alias} · {title}</span> : title}
               </h2>
-              <span className={muted}>{t(!available ? 'music.unavailable' : granted ? 'music.allowed' : 'music.denied')}</span>
+              <span className={'studio-state ' + (granted ? 'on' : '')}>{t(!available ? 'music.unavailable' : granted ? 'music.allowed' : 'music.denied')}</span>
             </div>
             {alias && !granted && <p className="mt-3 break-words text-xl font-semibold">{alias}</p>}
             {alias && granted && settings && <p className="mt-2 break-words font-medium">{alias}</p>}
-            {(!granted || settings) && <p className={'my-3 ' + muted}>{t('music.' + scope + 'Hint')}</p>}
-            {available && (
+            {(!granted || settings) && <p className={'my-3 ' + muted}>{t('music.' + scope + 'Hint')}
+              {scope === 'project' && access.project.includes_isolated_export && ' ' + t('music.isolatedHint')}</p>}
+            {issue === scope && <div role="alert" className="py-2 text-[var(--color-danger)]">
+              {t('music.error')} <button className="underline" onClick={retry}>{t('music.retry')}</button>
+            </div>}
+            {available && issue !== scope && (
               <button className={granted ? 'mt-2 text-xs text-[var(--color-text-secondary)] underline underline-offset-4' : action}
-                aria-label={button + ' · ' + title} disabled={busy || (!granted && !confirmation_token)}
+                aria-label={button + ' · ' + title} disabled={!!busy || (!granted && !confirmation_token)}
                 onClick={() => void change(scope)}>{button}</button>
             )}
             {!settings && granted && (scope === 'project'
