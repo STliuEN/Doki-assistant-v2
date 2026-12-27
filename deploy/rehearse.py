@@ -45,7 +45,7 @@ def run(args):
     print(f"Started with empty volumes in {time.monotonic() - started:.1f}s", flush=True)
     clients = [Client(args.port, name, password, register=True) for name in names]
     for client in clients:
-        assert client.call("/api/workbench")["config"]["disabled"] == ["knowledge"]
+        assert client.call("/api/workbench")["config"]["disabled"] == ["knowledge", "music"]
         client.configure(["notes", "knowledge"])
     for client in clients:
         client.smoke()

@@ -20,8 +20,8 @@ vi.mock('../../api/notes', () => ({ notesApi: api }))
 
 function fixture(changes: Partial<WorkbenchConfig> = {}): Workbench {
   const config: WorkbenchConfig = {
-    home: 'chat', order: ['chat', 'translate', 'sessions', 'skills', 'tools', 'memory', 'notes', 'knowledge'],
-    hidden: [], disabled: [], default_model_id: null, translation_glossary: '', workspace_prompt: '',
+    home: 'chat', order: ['chat', 'translate', 'sessions', 'skills', 'tools', 'memory', 'notes', 'knowledge', 'music'],
+    hidden: [], disabled: ['music'], default_model_id: null, translation_glossary: '', workspace_prompt: '',
     note_tools: true, retrieval_tool: true, mcp_tools: true, doki_rag_mcp: false, confirmation: 'confirm',
     ...changes,
   }
@@ -59,7 +59,7 @@ describe('workbench', () => {
     fireEvent.click(screen.getByRole('button', { name: '保存工作台' }))
     await screen.findByText('工作台已保存')
     expect(api.save).toHaveBeenCalledWith(expect.objectContaining({
-      home: 'translate', hidden: ['notes'], disabled: ['chat'], translation_glossary: 'chorus → 副歌',
+      home: 'translate', hidden: ['notes'], disabled: ['music', 'chat'], translation_glossary: 'chorus → 副歌',
     }))
     expect(api.save.mock.calls[0][0].order[0]).toBe('translate')
     expect(screen.queryByRole('link', { name: '笔记' })).toBeNull()

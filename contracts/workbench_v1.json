@@ -26,10 +26,11 @@
       "tools",
       "memory",
       "notes",
-      "knowledge"
+      "knowledge",
+      "music"
     ],
     "hidden": [],
-    "disabled": [],
+    "disabled": ["music"],
     "default_model_id": null,
     "workspace_prompt": "",
     "translation_glossary": "",
@@ -182,8 +183,31 @@
       "steps": [],
       "scope": "user",
       "execution": "worker"
+    },
+    {
+      "id": "music",
+      "version": 1,
+      "route": "/music",
+      "dependencies": [],
+      "tools": [],
+      "jobs": [],
+      "events": [],
+      "steps": [],
+      "scope": "user",
+      "execution": "request"
     }
   ],
+  "music": {
+    "access": "/api/music/access",
+    "grant": "PUT /api/music/access/{scope}",
+    "revoke": "DELETE /api/music/access/{scope}",
+    "scopes": {
+      "project": "GET /api/music/project",
+      "resources": "GET /api/music/resources"
+    },
+    "default_grants": [],
+    "disable_revokes": true
+  },
   "translation": {
     "path": "/api/translate/dialogue/stream",
     "method": "POST",

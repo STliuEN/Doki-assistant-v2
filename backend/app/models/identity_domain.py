@@ -110,6 +110,7 @@ class UserWorkbench(Base):
 
     user_id = Column(UUID_TYPE, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
     settings = Column(JSON, nullable=False)
+    music_access = Column(JSON(none_as_null=True), nullable=True)
 
 
 class RefreshToken(Base):
