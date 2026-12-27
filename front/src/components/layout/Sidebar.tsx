@@ -9,6 +9,7 @@ import {
   Library,
   LogOut,
   MessageSquare,
+  Music2,
   NotebookTabs,
   Settings,
   SlidersHorizontal,
@@ -21,7 +22,7 @@ import { authApi } from '../../api/auth'
 
 const icons = {
   chat: MessageSquare, translate: Languages, sessions: History, skills: Wrench,
-  tools: SlidersHorizontal, memory: NotebookTabs, notes: FileText, knowledge: Library,
+  tools: SlidersHorizontal, memory: NotebookTabs, notes: FileText, knowledge: Library, music: Music2,
 }
 
 const bottomItems = [

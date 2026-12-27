@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Navigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import { invalidateMusic, musicChannel } from '../../api/music'
 import { authApi } from '../../api/auth'
 import { workbenchApi, type ModuleId, type Workbench, type WorkbenchConfig } from '../../api/workbench'
 import { clearAuthState } from '../../stores/useUserStore'
@@ -22,6 +23,18 @@ export function WorkbenchProvider({ children, owner }: { children: ReactNode; ow
     return () => controller.abort()
   }, [attempt, owner])
 
+  useEffect(() => {
+    if (typeof BroadcastChannel === 'undefined') return
+    const channel = new BroadcastChannel(musicChannel)
+    channel.onmessage = event => {
+      if (event.data === 'workbench') {
+        setWorkbench(null)
+        setAttempt(value => value + 1)
+      }
+    }
+    return () => channel.close()
+  }, [])
+
   if (failed) return (
     <div className="mx-auto mt-20 max-w-sm space-y-4 text-center text-[var(--color-text)]">
       <p role="alert">{t('workbench.loadFailed')}</p>
@@ -34,7 +47,11 @@ export function WorkbenchProvider({ children, owner }: { children: ReactNode; ow
   )
   if (!workbench) return <p role="status" className="p-6">{t('workbench.loading')}</p>
 
-  const save = async (config: WorkbenchConfig) => setWorkbench(await workbenchApi.save(config))
+  const save = async (config: WorkbenchConfig) => {
+    const saved = await workbenchApi.save(config)
+    setWorkbench(saved)
+    if (enabled(workbench.config, 'music') !== enabled(saved.config, 'music')) invalidateMusic('workbench')
+  }
   return <WorkbenchContext.Provider value={{ ...workbench, owner, save }}>{children}</WorkbenchContext.Provider>
 }
 

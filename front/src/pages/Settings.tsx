@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { Sun, Moon, Languages } from 'lucide-react'
 import { useThemeStore } from '../stores/useThemeStore'
 import { useLanguageStore } from '../stores/useLanguageStore'
+import MusicAccessPanel from '../features/music/MusicAccessPanel'
 import WorkbenchSettings from '../features/workbench/WorkbenchSettings'
 import i18n from '../i18n'
 
@@ -21,6 +22,7 @@ export default function Settings() {
 
       <div className="space-y-6">
         <WorkbenchSettings />
+        <MusicAccessPanel settings />
         <div className="bg-[var(--color-card)] rounded-lg border border-[var(--color-border)] p-6 space-y-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">

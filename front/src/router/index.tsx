@@ -15,6 +15,7 @@ const Sessions = lazy(() => import('../pages/Sessions'))
 const KnowledgeBase = lazy(() => import('../pages/KnowledgeBase'))
 const SkillManager = lazy(() => import('../pages/SkillManager'))
 const ToolManager = lazy(() => import('../pages/ToolManager'))
+const Music = lazy(() => import('../pages/Music'))
 const MemoryCenter = lazy(() => import('../pages/MemoryCenter'))
 const Profile = lazy(() => import('../pages/Profile'))
 const ModelSettings = lazy(() => import('../pages/ModelSettings'))
@@ -48,6 +49,7 @@ const routes: RouteObject[] = [
       { path: 'chat/:sessionId', element: <ModulePage id="chat"><LazyLoad><AIChat /></LazyLoad></ModulePage> },
       { path: 'translate', element: <ModulePage id="translate"><LazyLoad><RealtimeTranslate /></LazyLoad></ModulePage> },
       { path: 'sessions', element: <ModulePage id="sessions"><LazyLoad><Sessions /></LazyLoad></ModulePage> },
+      { path: 'music', element: <ModulePage id="music"><LazyLoad><Music /></LazyLoad></ModulePage> },
       { path: 'memory', element: <ModulePage id="memory"><LazyLoad><MemoryCenter /></LazyLoad></ModulePage> },
       { path: 'knowledge', element: <ModulePage id="knowledge"><LazyLoad><KnowledgeBase /></LazyLoad></ModulePage> },
       { path: 'skills', element: <ModulePage id="skills"><LazyLoad><SkillManager /></LazyLoad></ModulePage> },
